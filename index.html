@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>適應症導向抗生素處方系統 (IBP) v5 — HIS 整合原型</title>
+<title>適應症導向抗生素處方系統 (IBP) v6 — 分頁式 HIS 原型</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -828,12 +828,246 @@
     background: #b45309;
   }
 
+
+  /* ===== v6 TWO-PAGE WIZARD & PRIORITY TIERS ===== */
+  .wizard-bar {
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 18px;
+  }
+  .wizard-inner {
+    max-width: 1380px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .wizard-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .wizard-step:hover:not(:disabled) {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .wizard-step.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(15, 76, 129, 0.22);
+  }
+  .wizard-step.done {
+    background: var(--green-bg);
+    border-color: var(--green-border);
+    color: var(--green);
+  }
+  .wizard-step:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .w-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    background: rgba(15, 23, 42, 0.1);
+  }
+  .wizard-step.active .w-num {
+    background: rgba(255, 255, 255, 0.24);
+    color: #fff;
+  }
+  .wizard-step.done .w-num {
+    background: var(--green);
+    color: #fff;
+  }
+  .wizard-arrow {
+    color: #94a3b8;
+    font-weight: 800;
+    font-size: 16px;
+  }
+
+  .page-wrap {
+    max-width: 1380px;
+    margin: 16px auto;
+    padding: 0 18px;
+  }
+  .page1-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  .page1-grid > .card {
+    margin-top: 0 !important;
+  }
+  @media (max-width: 980px) {
+    .page1-grid { grid-template-columns: 1fr; }
+  }
+  .page1-footer-wrap {
+    margin-top: 16px;
+  }
+  .gate-card {
+    padding: 18px 20px;
+  }
+
+  .page2-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1.5px solid var(--border-strong);
+    background: #fff;
+    color: var(--primary);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: all 0.14s;
+  }
+  .back-btn:hover {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+  }
+
+  .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .legend-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .legend-chip.best { background: #dcfce7; color: #14532d; border: 1px solid #4ade80; }
+  .legend-chip.second { background: #e0f2fe; color: #075985; border: 1px solid #38bdf8; }
+  .legend-chip.usable { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+  .legend-chip.consult { background: var(--purple-bg); color: var(--purple); border: 1px solid var(--purple-border); }
+  .legend-chip.notrec { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+
+  /* Priority Tiers */
+  .tier-header.top-prio {
+    background: linear-gradient(90deg, #dcfce7 0%, #e0f2fe 100%);
+    color: #0f4c81;
+    border: 1.5px solid #86efac;
+  }
+  .tier-header.usable {
+    background: #f8fafc;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+  }
+  .top-priority-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 12px;
+  }
+  .drug-grid {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+
+  .drug-card.prio-best {
+    border: 2px solid #16a34a;
+    background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 42%);
+    box-shadow: 0 3px 10px rgba(22, 163, 74, 0.12);
+  }
+  .drug-card.prio-best.selected {
+    background: #dcfce7;
+    box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.25);
+  }
+  .drug-card.prio-second {
+    border: 2px solid #0284c7;
+    background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 42%);
+    box-shadow: 0 3px 10px rgba(2, 132, 199, 0.10);
+  }
+  .drug-card.prio-second.selected {
+    border-color: var(--green);
+    background: #f0fdf4;
+    box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.22);
+  }
+
+  .prio-ribbon {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 800;
+    margin-bottom: 7px;
+  }
+  .prio-ribbon.best {
+    background: #15803d;
+    color: #ffffff;
+  }
+  .prio-ribbon.second {
+    background: #0369a1;
+    color: #ffffff;
+  }
+  .prio-ribbon.usable {
+    background: #e2e8f0;
+    color: #334155;
+  }
+  .prio-ribbon .rank-num {
+    font-size: 10.5px;
+    font-weight: 700;
+    opacity: 0.92;
+  }
+
+  /* Bottom Bar for Page 1 */
+  .p1-bar-status {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 220px;
+  }
+  .p1-bar-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #f8fafc;
+  }
+  .p1-bar-sub {
+    font-size: 11.5px;
+    color: #cbd5e1;
+  }
+
 </style>
 </head>
 <body>
 
 <div class="demo-banner">
-  <span class="tag">PROTOTYPE v5</span>
+  <span class="tag">PROTOTYPE v6</span>
   <span>適應症導向抗生素處方系統 (IBP) 互動展示原型 — 僅供院內流程討論與評估，非正式醫療醫囑系統</span>
 </div>
 
@@ -855,10 +1089,26 @@
   </div>
 </header>
 
-<main class="container">
-  <!-- LEFT PANEL -->
-  <aside>
-    <!-- CARD 1: HIS Auto-Fetched Patient Dashboard -->
+<nav class="wizard-bar" aria-label="處方步驟導覽">
+  <div class="wizard-inner">
+    <button class="wizard-step active" id="wizStep1" onclick="goToPage1()">
+      <span class="w-num">1</span>
+      <span>第一頁：病人資料與適應症填寫</span>
+    </button>
+    <span class="wizard-arrow">→</span>
+    <button class="wizard-step" id="wizStep2" onclick="goToPage2()">
+      <span class="w-num">2</span>
+      <span>下一頁：抗生素優先順序選擇與開立</span>
+    </button>
+  </div>
+</nav>
+
+
+<main class="page-wrap">
+  <!-- ================= PAGE 1: PATIENT DATA & INDICATION ================= -->
+  <section id="page1">
+    <div class="page1-grid">
+      <!-- CARD 1: HIS Auto-Fetched Patient Dashboard -->
     <div class="card">
       <div class="card-header">
         <div class="card-title">病人臨床資料（HIS 自動帶入）</div>
@@ -1078,8 +1328,7 @@
 
       </div>
     </div>
-
-    <!-- CARD 2: Physician Indication Entry -->
+      <!-- CARD 2: Physician Indication Entry -->
     <div class="card">
       <div class="card-header">
         <div class="card-title"><span class="step-badge">醫師填寫</span> 選擇本次抗生素使用適應症</div>
@@ -1220,37 +1469,63 @@
 
       </div>
     </div>
-  </aside>
-
-  <!-- RIGHT PANEL -->
-  <section>
-    <div id="gatePanel"></div>
-
-    <div id="resultsPanel" style="display:none;">
-      <div class="context-banner" id="contextBanner"></div>
-      <div id="validationBlockContainer"></div>
-      <div id="alertsContainer"></div>
-
-      <div class="toolbar">
-        <input type="text" class="search-input" id="drugSearch" placeholder="搜尋學名或商品名（例如 Meropenem, Minocycline, Zavicefta）..." oninput="renderDrugs()">
-        <div style="display:flex; gap:8px; align-items:center;">
-          <button class="btn btn-sm btn-light" onclick="hideRecommendations()">← 回到條件檢核卡</button>
-        </div>
-      </div>
-
-      <div id="drugListContainer"></div>
     </div>
+    <div class="page1-footer-wrap">
+      <div id="gatePanel"></div>
+    </div>
+  </section>
+
+  <!-- ================= PAGE 2: PRIORITIZED ANTIBIOTIC SELECTION ================= -->
+  <section id="page2" style="display:none;">
+    <div class="page2-nav">
+      <button class="back-btn" onclick="goToPage1()">← 返回第一頁（修改病人資料／適應症）</button>
+      <div class="legend-bar">
+        <span style="color:var(--text-light);">優先順序圖例：</span>
+        <span class="legend-chip best">🥇 最推薦（第 1 順位）</span>
+        <span class="legend-chip second">🥈 次推薦（第 2 順位）</span>
+        <span class="legend-chip usable">🟢 可使用（第 3 順位起）</span>
+        <span class="legend-chip consult">📨 需照會感染科</span>
+        <span class="legend-chip notrec">🔴 不建議使用</span>
+      </div>
+    </div>
+
+    <div class="context-banner" id="contextBanner"></div>
+    <div id="validationBlockContainer"></div>
+    <div id="alertsContainer"></div>
+
+    <div class="toolbar">
+      <input type="text" class="search-input" id="drugSearch" placeholder="搜尋學名或商品名（例如 Meropenem, Minocycline, Zavicefta）..." oninput="renderDrugs()">
+      <div style="font-size:12px; color:var(--text-muted);">
+        點擊藥品卡片即可加入下方處方車（可多選單品；同類藥物自動防呆）
+      </div>
+    </div>
+
+    <div id="drugListContainer"></div>
   </section>
 </main>
 
-<!-- Floating Order Cart -->
+<!-- Adaptive Floating Bottom Bar (Page 1 Navigation / Page 2 Order Cart) -->
 <div class="cart-bar">
-  <div class="cart-inner">
+  <!-- Page 1 Bottom Bar -->
+  <div class="cart-inner" id="bottomPage1">
+    <div class="p1-bar-status">
+      <div class="p1-bar-title" id="p1BarTitle">第一頁：確認病人資料與適應症</div>
+      <div class="p1-bar-sub" id="p1BarSub">完成檢核後，點擊右側按鈕進入下一頁選擇抗生素</div>
+    </div>
+    <div class="cart-actions">
+      <span id="p1CartReminder" style="display:none; font-size:12px; color:#38bdf8; font-weight:700;"></span>
+      <button class="btn btn-primary" id="p1NextBtn" onclick="goToPage2()">下一頁：產生建議抗生素清單 →</button>
+    </div>
+  </div>
+
+  <!-- Page 2 Bottom Bar (Order Cart) -->
+  <div class="cart-inner" id="bottomPage2" style="display:none;">
+    <button class="btn btn-ghost btn-sm" onclick="goToPage1()">← 上一頁</button>
     <div style="font-size:13px; font-weight:700; white-space:nowrap;">
       處方車 (<span id="cartCount">0</span>)
     </div>
     <div class="cart-chips" id="cartChips">
-      <span style="font-size:12.5px; color:#94a3b8;">請先確認左側適應症並點擊「產生建議抗生素清單」...</span>
+      <span style="font-size:12.5px; color:#94a3b8;">尚未選擇藥品，請點擊上方藥品卡片...</span>
     </div>
     <div class="cart-actions">
       <button class="btn btn-ghost" onclick="clearCart()">清空</button>
@@ -2039,7 +2314,7 @@ const NHI_OPTIONS = [
 
 // ================= STATE =================
 let state = {
-  revealed: false,
+  page: 1,
   pt: { age: 68, sex: "M", weight: 65, cr: 0.79, sofa: 3, apache: 12, cci: 4 },
   vasoMlHr: { norepi: 0, vaso: 0, epi: 0, dopa: 0, dobu: 0 },
   isDialysis: false,
@@ -2714,7 +2989,7 @@ function setBlAllergy(val) {
 
 function setPurpose(purpose) {
   state.purpose = purpose;
-  state.revealed = false;
+  state.page = 1;
   document.getElementById("purposeTher").classList.toggle("active", purpose === "therapeutic");
   document.getElementById("purposeProph").classList.toggle("active", purpose === "prophylactic");
   document.getElementById("therapeuticPanel").style.display = purpose === "therapeutic" ? "block" : "none";
@@ -2724,7 +2999,7 @@ function setPurpose(purpose) {
 
 function setPathogen(path) {
   state.pathogen = path;
-  state.revealed = false;
+  state.page = 1;
   state.secondarySite = "";
   document.getElementById("pathBac").classList.toggle("active", path === "bacteria");
   document.getElementById("pathFun").classList.toggle("active", path === "fungal");
@@ -2918,24 +3193,29 @@ function setProphType(t) {
   render();
 }
 
-function revealRecommendations() {
+function goToPage2() {
   const val = checkCultureValidation();
   if (val.status === "mismatch") { openMismatchModal(); return; }
   if (val.status === "empty") {
     alert("針對性治療請先勾選對應培養報告，或改選「經驗性」治療。");
     return;
   }
-  state.revealed = true;
+  state.page = 2;
   render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function hideRecommendations() {
-  state.revealed = false;
+function goToPage1() {
+  state.page = 1;
   render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
+
+function revealRecommendations() { goToPage2(); }
+function hideRecommendations() { goToPage1(); }
 
 function resetForm() {
-  state.revealed = false;
+  state.page = 1;
   state.purpose = "therapeutic";
   state.pathogen = "bacteria";
   state.strategy = "empirical";
@@ -3239,12 +3519,15 @@ function openSummaryModal() {
       hasOverride = true;
       return `  ${idx + 1}. ${dispName} — 建議劑量：${dose}${comboTag}\n     [⚠️ Soft-Stop 覆寫理由] ${c.overrideReason}\n     [審查狀態] 已自動觸發感染科審查`;
     }
-    return `  ${idx + 1}. ${dispName} — 建議劑量：${dose} [🟢 符合指引，藥局直接調劑]${comboTag}`;
+    const recList = getRecommendations().rec;
+    const pIdx = recList.indexOf(c.name);
+    const pLabel = pIdx >= 0 ? getPriorityInfo(pIdx).shortLabel : "🟢 可使用";
+    return `  ${idx + 1}. ${dispName} — 建議劑量：${dose} [${pLabel}，藥局直接調劑]${comboTag}`;
   }).join("\n");
 
   updateInboxBadge();
 
-  const out = `【適應症導向抗生素處方紀錄 (IBP v5)】
+  const out = `【適應症導向抗生素處方紀錄 (IBP v6)】
 病人參數：${state.pt.age}歲 ${state.pt.sex} · ${state.pt.weight} kg｜SOFA ${state.pt.sofa} · APACHE II ${state.pt.apache} · CCI ${state.pt.cci}
 升壓/強心劑：${vasoLine}
 腎功能/透析：${renalText}
@@ -3584,17 +3867,61 @@ function renderCultures() {
   document.getElementById("cultureList").innerHTML = html;
 }
 
+function getPriorityInfo(idx) {
+  if (idx === 0) {
+    return { tier: "best", rank: 1, shortLabel: "🥇 最推薦", ribbonText: "🥇 最推薦", rankText: "第 1 順位" };
+  }
+  if (idx === 1) {
+    return { tier: "second", rank: 2, shortLabel: "🥈 次推薦", ribbonText: "🥈 次推薦", rankText: "第 2 順位" };
+  }
+  return { tier: "usable", rank: idx + 1, shortLabel: "🟢 可使用", ribbonText: "🟢 可使用", rankText: `第 ${idx + 1} 順位` };
+}
+
+function renderStepperAndPages() {
+  const p1 = document.getElementById("page1");
+  const p2 = document.getElementById("page2");
+  const b1 = document.getElementById("bottomPage1");
+  const b2 = document.getElementById("bottomPage2");
+  const w1 = document.getElementById("wizStep1");
+  const w2 = document.getElementById("wizStep2");
+
+  const val = checkCultureValidation();
+  const canNext = val.status !== "mismatch" && val.status !== "empty";
+
+  if (state.page === 1) {
+    p1.style.display = "block";
+    p2.style.display = "none";
+    b1.style.display = "flex";
+    b2.style.display = "none";
+    w1.className = "wizard-step active";
+    w2.className = "wizard-step";
+    w2.disabled = !canNext;
+  } else {
+    p1.style.display = "none";
+    p2.style.display = "block";
+    b1.style.display = "none";
+    b2.style.display = "flex";
+    w1.className = "wizard-step done";
+    w2.className = "wizard-step active";
+    w2.disabled = false;
+  }
+
+  document.getElementById("p1BarTitle").textContent = "目前適應症：" + buildIndicationSummaryText();
+  document.getElementById("p1BarSub").textContent = getRenalSummaryText() + " ｜ 健保適應症：" + getNHISummaryText();
+  const nextBtn = document.getElementById("p1NextBtn");
+  nextBtn.disabled = !canNext;
+  nextBtn.textContent = state.cart.length > 0 ? "下一頁：回到抗生素清單 →" : "下一頁：產生建議抗生素清單 →";
+  const rem = document.getElementById("p1CartReminder");
+  if (state.cart.length > 0) {
+    rem.style.display = "inline";
+    rem.textContent = `處方車已有 ${state.cart.length} 項`;
+  } else {
+    rem.style.display = "none";
+  }
+}
+
 function renderGatePanel() {
   const gate = document.getElementById("gatePanel");
-  const res = document.getElementById("resultsPanel");
-  if (state.revealed) {
-    gate.style.display = "none";
-    res.style.display = "block";
-    return;
-  }
-  gate.style.display = "block";
-  res.style.display = "none";
-
   const val = checkCultureValidation();
   const canReveal = val.status !== "mismatch" && val.status !== "empty";
   const activeVasos = getActiveVasopressors();
@@ -3619,8 +3946,8 @@ function renderGatePanel() {
 
   gate.innerHTML = `
     <div class="gate-card">
-      <div class="gate-title">📋 適應症與 HIS 臨床資料檢核</div>
-      <p class="gate-sub">確認左側 HIS 自動帶入之病人資料（評分、升壓劑流速、CrCl/透析、過敏與抗藥風險）及本次處方適應症後，點擊下方按鈕產生建議清單。</p>
+      <div class="gate-title">📋 第一頁檢核摘要：確認資料後進入下一頁選藥</div>
+      <p class="gate-sub">請確認上方 HIS 自動帶入之病人資料（評分、升壓劑、CrCl／透析、安全體質、抗藥風險）與本次填寫之適應症無誤。</p>
 
       <div class="checklist-summary">
         <div class="chk-tile ${state.severity === "severe" ? "err" : "ok"}">
@@ -3660,8 +3987,8 @@ function renderGatePanel() {
         </div>
       ` : ""}
 
-      <button class="generate-btn" ${canReveal ? "" : "disabled"} onclick="revealRecommendations()">
-        🔍 確認以上條件，產生建議抗生素清單 →
+      <button class="generate-btn" ${canReveal ? "" : "disabled"} onclick="goToPage2()">
+        下一頁：進入抗生素優先順序推薦清單 →
       </button>
     </div>
   `;
@@ -3692,7 +4019,7 @@ function renderBanner() {
   `;
 }
 
-function buildDrugCard(name, category, notRecReason, rankNote) {
+function buildDrugCard(name, category, notRecReason, rankNote, prioInfo) {
   const d = DRUGS[name] || { cls: "Antibiotic", pearl: "", dose: { normal: "標準劑量", ckd: "依腎功能調整", hd: "依 HD 調整", cvvhd: "依 CRRT 調整", capd: "依 CAPD 調整" } };
   const isSelected = state.cart.some(c => c.name === name);
   const isConsult = category === "consult";
@@ -3700,17 +4027,29 @@ function buildDrugCard(name, category, notRecReason, rankNote) {
   const sc = !isSelected ? checkSameClassConflict(name) : null;
 
   let classes = "drug-card";
+  if (category === "rec" && prioInfo) {
+    if (prioInfo.tier === "best") classes += " prio-best";
+    else if (prioInfo.tier === "second") classes += " prio-second";
+  }
   if (isSelected) classes += " selected";
-  if (category === "rec" && d.caution) classes += " caution";
-  if (category === "rec" && rankNote && rankNote.dir === "up") classes += " boosted";
+  if (category === "rec" && d.caution && (!prioInfo || prioInfo.tier === "usable")) classes += " caution";
   if (category === "notRec") classes += " notrec";
   if (isConsult) classes += " consult-card";
   if (sc) classes += sc.exception ? " same-class-special" : " same-class-blocked";
 
+  let prioRibbonHtml = "";
+  if (category === "rec" && prioInfo) {
+    prioRibbonHtml = `
+      <div class="prio-ribbon ${prioInfo.tier}">
+        <span>${prioInfo.ribbonText}</span>
+        <span class="rank-num">${prioInfo.rankText}</span>
+      </div>
+    `;
+  }
+
   let tagHtml = `<span class="drug-class">${d.cls}</span>`;
   if (isConsult) tagHtml = `<span class="drug-class consult-tag">📨 需照會感染科</span>`;
   else if (category === "notRec") tagHtml = `<span class="drug-class red-tag">🔴 不建議</span>`;
-  else if (rankNote && rankNote.dir === "up") tagHtml = `<span class="drug-class boost-tag">⭐ 優先推薦</span>`;
   else if (d.caution) tagHtml = `<span class="drug-class caution-tag">🟡 次選 / 注意</span>`;
 
   let scPill = "";
@@ -3731,6 +4070,7 @@ function buildDrugCard(name, category, notRecReason, rankNote) {
   return `
     <div class="${classes}" onclick="handleDrugClick('${name}', '${category}', '${escapedReason}')">
       <div>
+        ${prioRibbonHtml}
         <div class="drug-top">
           <div>
             <div class="drug-name">${name}</div>
@@ -3753,7 +4093,7 @@ function buildDrugCard(name, category, notRecReason, rankNote) {
 }
 
 function renderDrugs() {
-  if (!state.revealed) return;
+  if (state.page !== 2) return;
   const { rec, consultPool, notRec, alerts, rankNotes } = getRecommendations();
   const val = checkCultureValidation();
   const q = document.getElementById("drugSearch").value.trim().toLowerCase();
@@ -3797,23 +4137,55 @@ function renderDrugs() {
       || (d && d.cls.toLowerCase().includes(q));
   };
 
-  const recFiltered = rec.filter(filterDrug);
+  // Assign true priority tiers BEFORE filtering so searching preserves exact rank
+  const recWithPrio = rec.map((name, idx) => ({ name, prio: getPriorityInfo(idx) }));
+  const topPrioFiltered = recWithPrio.filter(x => x.prio.rank <= 2 && filterDrug(x.name));
+  const usableFiltered = recWithPrio.filter(x => x.prio.rank >= 3 && filterDrug(x.name));
   const consultFiltered = consultPool.filter(filterDrug);
   const notRecFiltered = notRec.filter(item => filterDrug(item.name));
 
-  let html = `
-    <div class="tier-section">
-      <div class="tier-header rec">
-        <span>🟢 建議使用（已依嚴重度與安全體質自動排序）</span>
-        <span>${recFiltered.length} 項</span>
-      </div>
-      ${recFiltered.length > 0
-        ? `<div class="drug-grid">${recFiltered.map(n => buildDrugCard(n, "rec", "", rankNotes[n])).join("")}</div>`
-        : `<div style="padding:14px; background:#fff; border:1px dashed var(--border-strong); border-radius:8px; font-size:13px; color:var(--text-muted);">目前條件無一般建議藥品（請參考下方高度管制照會藥或檢視過敏/懷孕條件）。</div>`
-      }
-    </div>
-  `;
+  let html = "";
 
+  // Tier 1 & 2 Spotlight: 最推薦 & 次推薦
+  if (recWithPrio.length > 0) {
+    html += `
+      <div class="tier-section">
+        <div class="tier-header top-prio">
+          <span>🏆 優先推薦（🥇 最推薦：第 1 順位 ／ 🥈 次推薦：第 2 順位）</span>
+          <span>${topPrioFiltered.length} 項</span>
+        </div>
+        ${topPrioFiltered.length > 0
+          ? `<div class="top-priority-grid">${topPrioFiltered.map(x => buildDrugCard(x.name, "rec", "", rankNotes[x.name], x.prio)).join("")}</div>`
+          : `<div style="padding:12px; background:#fff; border:1px dashed var(--border-strong); border-radius:8px; font-size:12.5px; color:var(--text-muted);">搜尋條件下無第 1–2 順位藥物。</div>`
+        }
+      </div>
+    `;
+  } else {
+    html += `
+      <div class="tier-section">
+        <div class="tier-header top-prio"><span>🏆 優先推薦</span><span>0 項</span></div>
+        <div style="padding:14px; background:#fff; border:1px dashed var(--border-strong); border-radius:8px; font-size:13px; color:var(--text-muted);">目前條件無一般建議藥品（請參考下方高度管制照會藥或檢視過敏／懷孕條件）。</div>
+      </div>
+    `;
+  }
+
+  // Tier 3+: 可使用
+  if (recWithPrio.length > 2) {
+    html += `
+      <div class="tier-section">
+        <div class="tier-header usable">
+          <span>🟢 可使用（第 3 順位及之後，依臨床情境與安全體質排序）</span>
+          <span>${usableFiltered.length} 項</span>
+        </div>
+        ${usableFiltered.length > 0
+          ? `<div class="drug-grid">${usableFiltered.map(x => buildDrugCard(x.name, "rec", "", rankNotes[x.name], x.prio)).join("")}</div>`
+          : `<div style="padding:12px; background:#fff; border:1px dashed var(--border-strong); border-radius:8px; font-size:12.5px; color:var(--text-muted);">搜尋條件下無其他可使用藥物。</div>`
+        }
+      </div>
+    `;
+  }
+
+  // Formal ID Consult Pool
   if (consultPool.length > 0) {
     html += `
       <div class="tier-section">
@@ -3821,11 +4193,12 @@ function renderDrugs() {
           <span>📨 高度管制／特殊抗微生物製劑（點選即發送感染科正式照會 ➔ 同意後藥局備藥）</span>
           <span>${consultFiltered.length} 項</span>
         </div>
-        <div class="drug-grid">${consultFiltered.map(n => buildDrugCard(n, "consult", "", rankNotes[n])).join("")}</div>
+        <div class="drug-grid">${consultFiltered.map(n => buildDrugCard(n, "consult", "", rankNotes[n], null)).join("")}</div>
       </div>
     `;
   }
 
+  // Not Recommended Pool
   if (notRecFiltered.length > 0) {
     html += `
       <div class="tier-section">
@@ -3833,7 +4206,7 @@ function renderDrugs() {
           <span>🔴 不建議使用（PK/PD 不適、過敏/懷孕禁忌或過度廣效 — 選用須填覆寫理由）</span>
           <span>${notRecFiltered.length} 項</span>
         </div>
-        <div class="drug-grid">${notRecFiltered.map(item => buildDrugCard(item.name, "notRec", item.reason)).join("")}</div>
+        <div class="drug-grid">${notRecFiltered.map(item => buildDrugCard(item.name, "notRec", item.reason, null, null)).join("")}</div>
       </div>
     `;
   }
@@ -3850,7 +4223,7 @@ function renderCart() {
   document.getElementById("submitOrderBtn").disabled = state.cart.length === 0 || val.status === "mismatch";
   const wrap = document.getElementById("cartChips");
   if (state.cart.length === 0) {
-    wrap.innerHTML = `<span style="font-size:12.5px; color:#94a3b8;">${state.revealed ? "尚未選擇藥品，請點擊上方藥品卡片..." : "請先確認左側適應症並點擊「產生建議抗生素清單」..."}</span>`;
+    wrap.innerHTML = `<span style="font-size:12.5px; color:#94a3b8;">尚未選擇藥品，請點擊上方藥品卡片...</span>`;
     return;
   }
   wrap.innerHTML = state.cart.map(c => `
@@ -3873,7 +4246,8 @@ function render() {
   renderInferredTierAndNHI();
   renderCultures();
   renderGatePanel();
-  if (state.revealed) {
+  renderStepperAndPages();
+  if (state.page === 2) {
     renderBanner();
     renderDrugs();
   }
