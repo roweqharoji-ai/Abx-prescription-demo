@@ -1,0 +1,2157 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>適應症導向抗生素處方系統 (IBP) — 臨床原型展示</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-light: #64748b;
+    --primary: #0f4c81;
+    --primary-hover: #0a365c;
+    --primary-soft: #e0f2fe;
+    --green: #15803d;
+    --green-bg: #f0fdf4;
+    --green-border: #86efac;
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --amber-border: #fcd34d;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+    --red-border: #fca5a5;
+    --purple: #6d28d9;
+    --purple-bg: #f5f3ff;
+    --purple-border: #c4b5fd;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-lg: 0 10px 25px rgba(15, 23, 42, 0.14);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding-bottom: 110px;
+  }
+
+  /* Demo notice */
+  .demo-banner {
+    background: #1e293b;
+    color: #e2e8f0;
+    font-size: 12px;
+    padding: 6px 16px;
+    text-align: center;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .demo-banner span.tag {
+    background: #38bdf8;
+    color: #0f172a;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+  }
+
+  /* Header */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    box-shadow: 0 1px 4px rgba(15,23,42,0.05);
+  }
+  .header-inner {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 12px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    background: var(--primary);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -0.5px;
+    flex-shrink: 0;
+  }
+  .brand h1 {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.25;
+  }
+  .brand p {
+    font-size: 12px;
+    color: var(--text-light);
+  }
+
+  .header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .role-switch {
+    display: inline-flex;
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 3px;
+  }
+  .role-btn {
+    border: none;
+    background: transparent;
+    padding: 6px 11px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .role-btn.active {
+    background: var(--surface);
+    color: var(--primary);
+    box-shadow: var(--shadow);
+  }
+  .role-btn.active.id-role {
+    background: var(--purple);
+    color: #fff;
+  }
+
+  /* Quick Scenarios Bar */
+  .presets-bar {
+    background: #eff6ff;
+    border-bottom: 1px solid #bfdbfe;
+    padding: 8px 18px;
+  }
+  .presets-inner {
+    max-width: 1360px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .presets-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary);
+    margin-right: 4px;
+  }
+  .preset-btn {
+    border: 1px solid #93c5fd;
+    background: #fff;
+    color: #1e40af;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .preset-btn:hover {
+    background: #1d4ed8;
+    color: #fff;
+    border-color: #1d4ed8;
+  }
+
+  /* Main Layout */
+  .container {
+    max-width: 1360px;
+    margin: 16px auto;
+    padding: 0 18px;
+    display: grid;
+    grid-template-columns: 370px 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .container {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .card + .card {
+    margin-top: 14px;
+  }
+  .card-header {
+    padding: 11px 15px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .step-badge {
+    background: var(--primary);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+  .card-body {
+    padding: 14px 15px;
+  }
+
+  /* Patient Strip */
+  .patient-meta {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    font-size: 12.5px;
+    margin-bottom: 12px;
+  }
+  .lab-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 9px;
+  }
+  .lab-box .k { color: var(--text-light); font-size: 11px; }
+  .lab-box .v { font-weight: 700; color: var(--text); font-size: 13px; }
+  .lab-box.warn .v { color: var(--red); }
+
+  .renal-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .pill-btn {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .pill-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .pill-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  /* Form controls */
+  .field-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 7px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .section-block {
+    margin-bottom: 15px;
+  }
+  .section-block:last-child { margin-bottom: 0; }
+
+  .seg-group {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .seg-group.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .seg-btn {
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 9px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .seg-btn small {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-light);
+    margin-top: 2px;
+  }
+  .seg-btn:hover { border-color: var(--primary); background: #f8fafc; }
+  .seg-btn.active {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  .seg-btn.active small { color: #0369a1; }
+
+  .site-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+  .site-btn {
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 8px 10px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    transition: all 0.15s;
+  }
+  .site-btn span {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-light);
+  }
+  .site-btn:hover { border-color: var(--primary); }
+  .site-btn.active {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+
+  .check-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 5px;
+    max-height: 205px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .check-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text);
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 6px;
+  }
+  .check-item:hover { background: var(--surface-2); }
+  .check-item input { margin-top: 3px; accent-color: var(--primary); cursor: pointer; }
+
+  .sub-toggle {
+    margin-top: 8px;
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #0369a1;
+  }
+  .sub-toggle input { accent-color: var(--primary); }
+
+  /* Right Panel: Recommendation Engine */
+  .context-banner {
+    background: linear-gradient(135deg, #0f4c81 0%, #1e3a8a 100%);
+    color: #fff;
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    box-shadow: var(--shadow);
+  }
+  .context-banner h2 {
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .context-banner p {
+    font-size: 12.5px;
+    opacity: 0.9;
+    margin-top: 2px;
+  }
+  .context-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .c-badge {
+    background: rgba(255,255,255,0.16);
+    border: 1px solid rgba(255,255,255,0.28);
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .alert-box {
+    border-radius: 9px;
+    padding: 11px 14px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .alert-box.purple {
+    background: var(--purple-bg);
+    border: 1px solid var(--purple-border);
+    color: #4c1d95;
+  }
+  .alert-box.amber {
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-border);
+    color: #78350f;
+  }
+  .alert-box.blue {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e3a8a;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .search-input {
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 13px;
+    min-width: 220px;
+    flex: 1;
+    max-width: 340px;
+    background: var(--surface);
+  }
+  .search-input:focus { outline: 2px solid var(--primary); border-color: transparent; }
+
+  /* Tier Sections */
+  .tier-section {
+    margin-bottom: 18px;
+  }
+  .tier-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .tier-header.rec { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+  .tier-header.idonly { background: var(--purple-bg); color: var(--purple); border: 1px solid var(--purple-border); }
+  .tier-header.notrec { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+
+  .drug-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: 10px;
+  }
+
+  .drug-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    padding: 11px 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 7px;
+    position: relative;
+  }
+  .drug-card:hover {
+    border-color: var(--primary);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow);
+  }
+  .drug-card.selected {
+    border-color: var(--green);
+    background: #f0fdf4;
+    box-shadow: 0 0 0 2px rgba(21, 128, 61, 0.16);
+  }
+  .drug-card.caution {
+    border-left: 4px solid #d97706;
+  }
+  .drug-card.notrec {
+    border-color: #fecaca;
+    background: #fffafa;
+  }
+  .drug-card.notrec.selected {
+    border-color: var(--red);
+    background: var(--red-bg);
+    box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.15);
+  }
+  .drug-card.locked {
+    background: #faf5ff;
+    border: 1.5px dashed var(--purple-border);
+    opacity: 0.92;
+  }
+  .drug-card.locked:hover {
+    border-color: var(--purple);
+  }
+
+  .drug-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .drug-name {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .drug-class {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .drug-class.caution-tag {
+    background: var(--amber-bg);
+    color: var(--amber);
+    border: 1px solid var(--amber-border);
+  }
+  .drug-class.id-tag {
+    background: var(--purple-bg);
+    color: var(--purple);
+    border: 1px solid var(--purple-border);
+  }
+  .drug-class.red-tag {
+    background: var(--red-bg);
+    color: var(--red);
+    border: 1px solid var(--red-border);
+  }
+
+  .drug-dose {
+    font-size: 12px;
+    color: var(--primary);
+    font-weight: 600;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+  }
+  .drug-pearl {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+  .drug-reason {
+    font-size: 12px;
+    color: var(--red);
+    background: #fee2e2;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-weight: 600;
+  }
+  .drug-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 2px;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .select-ind {
+    color: var(--text-light);
+  }
+  .drug-card.selected .select-ind {
+    color: var(--green);
+  }
+  .drug-card.notrec.selected .select-ind {
+    color: var(--red);
+  }
+
+  /* Culture box for targeted */
+  .culture-box {
+    background: #f8fafc;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 10px;
+    margin-top: 10px;
+    font-size: 12px;
+  }
+  .culture-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .culture-item:hover { background: #e2e8f0; }
+
+  /* Floating Order Cart */
+  .cart-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #0f172a;
+    color: #fff;
+    z-index: 50;
+    box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.25);
+    border-top: 2px solid #38bdf8;
+  }
+  .cart-inner {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 12px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .cart-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    align-items: center;
+    flex: 1;
+  }
+  .cart-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #1e293b;
+    border: 1px solid #475569;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .cart-chip.override {
+    border-color: #f87171;
+    background: #450a0a;
+    color: #fecaca;
+  }
+  .cart-chip button {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .cart-chip button:hover { color: #fff; }
+
+  .cart-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .btn {
+    border: none;
+    border-radius: 8px;
+    padding: 9px 15px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-primary { background: #0284c7; color: #fff; }
+  .btn-primary:hover { background: #0369a1; }
+  .btn-primary:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+  .btn-ghost { background: #334155; color: #e2e8f0; }
+  .btn-ghost:hover { background: #475569; }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-danger:hover { background: #991b1b; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: var(--shadow-lg);
+    animation: pop 0.16s ease-out;
+  }
+  @keyframes pop {
+    from { transform: scale(0.96); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-head.danger { background: var(--red-bg); color: var(--red); }
+  .modal-head.purple { background: var(--purple-bg); color: var(--purple); }
+  .modal-head.success { background: var(--green-bg); color: var(--green); }
+  .modal-body { padding: 16px 18px; font-size: 13.5px; }
+  .modal-foot {
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    background: var(--surface-2);
+  }
+  textarea, select {
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 9px 10px;
+    font-size: 13px;
+    font-family: inherit;
+    margin-top: 6px;
+  }
+  .summary-pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    white-space: pre-wrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    line-height: 1.55;
+  }
+</style>
+</head>
+<body>
+
+<div class="demo-banner">
+  <span class="tag">PROTOTYPE</span>
+  <span>適應症導向抗生素處方系統 (Indication-Based Prescribing) 互動展示版 — 僅供院內流程討論與評估，非正式醫療醫囑系統</span>
+</div>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-icon">IBP</div>
+      <div>
+        <h1>適應症導向抗生素處方輔助系統</h1>
+        <p>先定適應症與風險分層 → 動態分級推薦藥物（Nudging + Soft Stop）</p>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <div class="role-switch" title="切換開立醫師權限，測試感染科管制藥物鎖定">
+        <button class="role-btn active" id="roleGeneral" onclick="setRole('general')">👨‍⚕️ 一般科醫師</button>
+        <button class="role-btn" id="roleID" onclick="setRole('id')">🛡️ 感染科醫師 (ID)</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="presets-bar">
+  <div class="presets-inner">
+    <span class="presets-label">快速模擬情境：</span>
+    <button class="preset-btn" onclick="applyPreset('cap')">1. 社區型肺炎 (CAP)</button>
+    <button class="preset-btn" onclick="applyPreset('hauti')">2. 院內泌尿道感染 (HAUTI)</button>
+    <button class="preset-btn" onclick="applyPreset('haiai')">3. 院內腹腔感染 (HAIAI)</button>
+    <button class="preset-btn" onclick="applyPreset('cns_adv')">4. CNS 重症 (ID 權限)</button>
+    <button class="preset-btn" onclick="applyPreset('fungal_uti')">5. 黴菌性泌尿道 (Fungal UTI)</button>
+    <button class="preset-btn" onclick="applyPreset('proph_post')">6. 手術預防性 (術後 ≤48hr)</button>
+  </div>
+</div>
+
+<main class="container">
+  <!-- LEFT PANEL -->
+  <aside>
+    <!-- Patient Info & Renal Switcher -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">病人即時生理與腎功能連動</div>
+        <span style="font-size:11.5px; color:var(--text-light);">模擬 HIS 自動帶入</span>
+      </div>
+      <div class="card-body">
+        <div class="patient-meta">
+          <div class="lab-box">
+            <div class="k">體溫 / 生命徵象</div>
+            <div class="v">BT 38.4°C · HR 102</div>
+          </div>
+          <div class="lab-box">
+            <div class="k">肝功能 (AST / ALT / Bil-T)</div>
+            <div class="v">19 / 17 / 0.8</div>
+          </div>
+          <div class="lab-box" id="renalLabBox">
+            <div class="k">腎功能 (Cr / eGFR)</div>
+            <div class="v" id="renalLabVal">Cr 0.79 · GFR 75</div>
+          </div>
+          <div class="lab-box">
+            <div class="k">體重 (劑量計算參考)</div>
+            <div class="v">65 kg (模擬值)</div>
+          </div>
+        </div>
+        <div class="field-label">切換腎功能 / 透析狀態（即時調整右側建議劑量）：</div>
+        <div class="renal-group" id="renalBtns">
+          <button class="pill-btn active" data-renal="normal" onclick="setRenal('normal')">正常 (GFR 75)</button>
+          <button class="pill-btn" data-renal="ckd" onclick="setRenal('ckd')">CKD (GFR 25)</button>
+          <button class="pill-btn" data-renal="hd" onclick="setRenal('hd')">HD</button>
+          <button class="pill-btn" data-renal="cvvhd" onclick="setRenal('cvvhd')">CVVHD</button>
+          <button class="pill-btn" data-renal="capd" onclick="setRenal('capd')">CAPD</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 1 & 2 Form -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="step-badge">步驟 1</span> 選擇使用目的與適應症</div>
+      </div>
+      <div class="card-body">
+        <div class="section-block">
+          <div class="field-label">使用目的</div>
+          <div class="seg-group">
+            <button class="seg-btn active" id="purposeTher" onclick="setPurpose('therapeutic')">
+              治療性 Therapeutic
+              <small>細菌 / 黴菌感染</small>
+            </button>
+            <button class="seg-btn" id="purposeProph" onclick="setPurpose('prophylactic')">
+              預防性 Prophylactic
+              <small>手術 / 非手術預防</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- THERAPEUTIC CONTROLS -->
+        <div id="therapeuticPanel">
+          <div class="section-block">
+            <div class="field-label">病原體類別</div>
+            <div class="seg-group">
+              <button class="seg-btn active" id="pathBac" onclick="setPathogen('bacteria')">細菌 Antibacterial</button>
+              <button class="seg-btn" id="pathFun" onclick="setPathogen('fungal')">黴菌 Antifungal</button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="field-label">治療策略</div>
+            <div class="seg-group cols-3">
+              <button class="seg-btn active" id="stratEmp" onclick="setStrategy('empirical')">經驗性<small>Empirical</small></button>
+              <button class="seg-btn" id="stratPre" onclick="setStrategy('preemptive')">搶先性<small>Preemptive</small></button>
+              <button class="seg-btn" id="stratTar" onclick="setStrategy('targeted')">針對性<small>Targeted</small></button>
+            </div>
+            <div id="targetedCultureBox" class="culture-box" style="display:none;">
+              <div style="font-weight:700; color:var(--primary); margin-bottom:5px;">自動帶入近 7 日陽性培養報告（可勾選引用）：</div>
+              <label class="culture-item">
+                <input type="checkbox" checked onchange="render()">
+                <span><b>Blood (12/27)</b>: <i>E. coli</i> (ESBL+) — S: Ertapenem, Meropenem, Amikacin</span>
+              </label>
+              <label class="culture-item">
+                <input type="checkbox" onchange="render()">
+                <span><b>Urine (12/28)</b>: <i>Candida albicans</i> &gt;10⁵ — S: Fluconazole</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Bacterial Site -->
+          <div class="section-block" id="bacSiteBlock">
+            <div class="field-label">感染部位（細菌）</div>
+            <div class="site-grid" id="bacSiteGrid"></div>
+            <div class="sub-toggle" id="aspirationToggleWrap" style="display:none;">
+              <input type="checkbox" id="aspirationCheck" onchange="toggleAspiration()">
+              <label for="aspirationCheck" style="cursor:pointer;">懷疑吸入性肺炎 (Aspiration) — 需額外涵蓋厭氧菌</label>
+            </div>
+          </div>
+
+          <!-- Fungal Site -->
+          <div class="section-block" id="funSiteBlock" style="display:none;">
+            <div class="field-label">感染部位 / 症候群（黴菌）</div>
+            <div class="site-grid" id="funSiteGrid"></div>
+          </div>
+
+          <!-- Tier & Background Risk (Bacteria only) -->
+          <div class="section-block" id="tierBlock">
+            <div class="field-label">
+              <span>風險分層（可由下方背景因子自動推估或手動切換）</span>
+            </div>
+            <div class="seg-group cols-3">
+              <button class="seg-btn active" id="tierComm" onclick="setTier('community')">社區型<small>Community</small></button>
+              <button class="seg-btn" id="tierHosp" onclick="setTier('hospital')">院內/照護<small>Hospital</small></button>
+              <button class="seg-btn" id="tierAdv" onclick="setTier('advanced')">進階抗藥<small>Advanced</small></button>
+            </div>
+          </div>
+
+          <div class="section-block" id="riskFactorsBlock">
+            <div class="field-label">
+              <span>病人背景與抗藥風險（沿用 HIS 表單）</span>
+              <span style="font-size:11px; color:var(--primary); cursor:pointer;" onclick="clearRisks()">清除</span>
+            </div>
+            <div class="check-list" id="riskChecklist"></div>
+          </div>
+        </div>
+
+        <!-- PROPHYLACTIC CONTROLS -->
+        <div id="prophylacticPanel" style="display:none;">
+          <div class="section-block">
+            <div class="field-label">預防性使用時機</div>
+            <div class="seg-group cols-3">
+              <button class="seg-btn active" id="prophPre" onclick="setProphTiming('pre')">術前<small>劃刀前 60 分</small></button>
+              <button class="seg-btn" id="prophIntra" onclick="setProphTiming('intra')">術中<small>追加劑量</small></button>
+              <button class="seg-btn" id="prophPost" onclick="setProphTiming('post')">術後<small>≤ 48 小時</small></button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="field-label">手術類型與病人條件</div>
+            <div class="site-grid" style="grid-template-columns:1fr;">
+              <button class="site-btn active" id="prophClean" onclick="setProphType('clean')">
+                一般潔淨／常規手術
+                <span>骨科、心外、一般外科等</span>
+              </button>
+              <button class="site-btn" id="prophAnaerobe" onclick="setProphType('anaerobe')">
+                需涵蓋厭氧菌之手術
+                <span>大腸直腸、腸胃道、婦產科、頭頸部</span>
+              </button>
+              <button class="site-btn" id="prophAllergy" onclick="setProphType('allergy')">
+                Beta-lactam 嚴重過敏 或 MRSA 帶原
+                <span>心臟、骨科人工關節等</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT PANEL -->
+  <section>
+    <div class="context-banner" id="contextBanner"></div>
+    <div id="alertsContainer"></div>
+
+    <div class="toolbar">
+      <input type="text" class="search-input" id="drugSearch" placeholder="搜尋藥名（例如 Cefepime, Tigecycline, Fluconazole）..." oninput="renderDrugs()">
+      <div style="font-size:12px; color:var(--text-muted);">
+        點擊藥品卡片即可加入下方處方車（可多選單品）
+      </div>
+    </div>
+
+    <div id="drugListContainer"></div>
+  </section>
+</main>
+
+<!-- Floating Order Cart -->
+<div class="cart-bar">
+  <div class="cart-inner">
+    <div style="font-size:13px; font-weight:700; white-space:nowrap;">
+      處方車 (<span id="cartCount">0</span>)
+    </div>
+    <div class="cart-chips" id="cartChips">
+      <span style="font-size:12.5px; color:#94a3b8;">尚未選擇藥品，請點擊上方藥品卡片...</span>
+    </div>
+    <div class="cart-actions">
+      <button class="btn btn-ghost" onclick="clearCart()">清空</button>
+      <button class="btn btn-primary" id="submitOrderBtn" disabled onclick="openSummaryModal()">模擬送出醫囑</button>
+    </div>
+  </div>
+</div>
+
+<!-- Soft Stop Override Modal -->
+<div class="modal-backdrop" id="overrideModal">
+  <div class="modal">
+    <div class="modal-head danger">
+      <strong>⚠️ 軟性攔截警示（Soft Stop）— 選擇不建議藥品</strong>
+      <button style="border:none;background:none;font-size:18px;cursor:pointer;" onclick="closeModal('overrideModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-bottom:8px;">您選擇了 <strong id="ovDrugName" style="color:var(--red);"></strong>，此藥在目前適應症列為「🔴 不建議使用」：</p>
+      <div class="drug-reason" id="ovReason" style="margin-bottom:12px;"></div>
+      <div class="field-label">若因特殊臨床考量仍需開立，請填寫覆寫理由（送出後將自動觸發感染科審查）：</div>
+      <select id="ovPresetReason" onchange="syncOverrideSelect()">
+        <option value="">-- 快速帶入常見覆寫理由 --</option>
+        <option value="已依最新培養與藥敏報告開立">已依最新培養與藥敏報告開立</option>
+        <option value="病人對建議首選藥物有嚴重過敏史">病人對建議首選藥物有嚴重過敏史</option>
+        <option value="已經感染科醫師口頭或書面照會建議使用">已經感染科醫師口頭或書面照會建議使用</option>
+        <option value="合併其他部位感染需同時涵蓋">合併其他部位感染需同時涵蓋</option>
+      </select>
+      <textarea id="ovText" rows="3" placeholder="請輸入具體臨床理由..."></textarea>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('overrideModal')">取消（改選建議藥品）</button>
+      <button class="btn btn-danger" onclick="confirmOverride()">確認覆寫並加入處方車</button>
+    </div>
+  </div>
+</div>
+
+<!-- ID Lock Modal -->
+<div class="modal-backdrop" id="idLockModal">
+  <div class="modal">
+    <div class="modal-head purple">
+      <strong>🔒 感染科專屬管制藥品權限限制</strong>
+      <button style="border:none;background:none;font-size:18px;cursor:pointer;" onclick="closeModal('idLockModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-bottom:10px;"><strong id="lockDrugName" style="color:var(--purple);"></strong> 屬於院內高度管制後線新藥，目前設定為<strong>僅限感染科醫師開立</strong>。</p>
+      <p style="color:var(--text-muted); font-size:13px;">臨床實務流程：請先開立「照會感染科」，由感染科醫師評估後直接開立。若您想在原型中展示解鎖後的畫面，可點擊下方按鈕切換為感染科醫師視角。</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('idLockModal')">關閉</button>
+      <button class="btn btn-primary" style="background:var(--purple);" onclick="switchToIDAndClose()">切換為 🛡️ 感染科醫師視角</button>
+    </div>
+  </div>
+</div>
+
+<!-- Order Summary Modal -->
+<div class="modal-backdrop" id="summaryModal">
+  <div class="modal">
+    <div class="modal-head success">
+      <strong>✅ 處方醫囑與適應症綁定摘要（模擬）</strong>
+      <button style="border:none;background:none;font-size:18px;cursor:pointer;" onclick="closeModal('summaryModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-bottom:10px; color:var(--text-muted);">以下為系統自動將「適應症表單」與「醫囑內容」結構化寫入 HIS 的模擬紀錄：</p>
+      <div class="summary-pre" id="summaryText"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="copySummary()">複製摘要文字</button>
+      <button class="btn btn-primary" onclick="closeModal('summaryModal')">完成關閉</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================= DATA DEFINITIONS =================
+const DRUGS = {
+  // Beta-lactams
+  "Cefazolin": {
+    cls: "1st-gen Ceph",
+    pearl: "社區型 MSSA / 鏈球菌與常規手術預防首選；無厭氧菌及 CNS 穿透力。",
+    dose: { normal: "2g IV Q8H (手術預防 2g ST)", ckd: "1g IV Q12H", hd: "1g IV Q24H (或 HD 後 2g)", cvvhd: "1-2g IV Q12H", capd: "1g IV Q24H" }
+  },
+  "Oxacillin": {
+    cls: "Anti-Staph PCN",
+    pearl: "MSSA BSI 或蜂窩性組織炎首選；肝臟代謝不需依腎功能調整。",
+    dose: { normal: "2g IV Q4H", ckd: "2g IV Q4H", hd: "2g IV Q4H", cvvhd: "2g IV Q4H", capd: "2g IV Q4H" }
+  },
+  "Ampicillin": {
+    cls: "Aminopenicillin",
+    pearl: "CNS 社區型腦膜炎涵蓋 Listeria monocytogenes (>50歲或免疫不全)。",
+    dose: { normal: "2g IV Q4H (CNS)", ckd: "2g IV Q8H", hd: "2g IV Q12H (HD 後補)", cvvhd: "2g IV Q6-8H", capd: "2g IV Q12H" }
+  },
+  "Ampi-Sulb": {
+    cls: "BL / BLI",
+    pearl: "最簡單社區首選；涵蓋社區常見 GNB、GPC 與口腔/腹腔厭氧菌。",
+    dose: { normal: "1.5-3g IV Q6H", ckd: "1.5-3g IV Q12H", hd: "1.5-3g IV Q24H (HD 後)", cvvhd: "3g IV Q8-12H", capd: "1.5-3g IV Q24H" }
+  },
+  "Amo-Clav": {
+    cls: "BL / BLI",
+    pearl: "最簡單社區首選；涵蓋社區常見 GNB、MSSA 與厭氧菌。",
+    dose: { normal: "1.2g IV Q8H", ckd: "1.2g IV Q12H", hd: "1.2g IV Q24H (HD 後)", cvvhd: "1.2g IV Q8-12H", capd: "1.2g IV Q24H" }
+  },
+  "Cefmetazole": {
+    cls: "Cephamycin",
+    pearl: "涵蓋部分 ESBL 與厭氧菌（cUTI / 腸胃婦產預防）；注意 PT prolong。",
+    dose: { normal: "1-2g IV Q8-12H", ckd: "1g IV Q12-16H", hd: "1g IV Q24-48H (HD 後)", cvvhd: "1-2g IV Q12H", capd: "1g IV Q24H" }
+  },
+  "Cefoxitin": {
+    cls: "Cephamycin",
+    pearl: "適用於社區腹腔感染 (CAIAI) 及腸胃/婦產科手術預防。",
+    dose: { normal: "2g IV Q6-8H", ckd: "1-2g IV Q12H", hd: "1-2g IV Q24-48H (HD 後)", cvvhd: "2g IV Q8-12H", capd: "1g IV Q24H" }
+  },
+  "Flomoxef": {
+    cls: "Oxacephem",
+    pearl: "適用於 IAI 或吸入性肺炎；涵蓋厭氧菌與部分社區 ESBL；也可打 MSSA 但非 optimal。",
+    dose: { normal: "1g IV Q8H", ckd: "1g IV Q12H", hd: "1g IV Q24H (HD 後)", cvvhd: "1g IV Q8-12H", capd: "1g IV Q24H" }
+  },
+  "Ceftriaxone": {
+    cls: "3rd-gen Ceph",
+    pearl: "腎＋膽汁雙途徑代謝，腎衰竭免調劑量；CNS 需用高劑量 (2g Q12H)；無 PsA / 厭氧覆蓋。",
+    dose: { normal: "2g IV QD (CNS: 2g Q12H)", ckd: "2g IV QD (免調)", hd: "2g IV QD (免調)", cvvhd: "2g IV QD (CNS: 2g Q12H)", capd: "2g IV QD" }
+  },
+  "Cefotaxime": {
+    cls: "3rd-gen Ceph",
+    pearl: "主要經腎臟代謝；適合肝膽阻塞或避免膽泥沉積情境；無 PsA 覆蓋。",
+    dose: { normal: "2g IV Q8H", ckd: "1-2g IV Q12H", hd: "1-2g IV Q24H (HD 後)", cvvhd: "2g IV Q8-12H", capd: "1g IV Q24H" }
+  },
+  "Ertapenem": {
+    cls: "Carbapenem (No PsA)",
+    caution: true,
+    pearl: "🟡 位階較高，可先嘗試其他社區藥物；涵蓋 ESBL 與厭氧菌，但不涵蓋 PsA / CRAB。",
+    dose: { normal: "1g IV QD", ckd: "0.5g IV QD", hd: "0.5g IV QD (HD 後補 150mg)", cvvhd: "1g IV QD", capd: "0.5g IV QD" }
+  },
+  "Ceftaroline": {
+    cls: "5th-gen Ceph",
+    caution: true,
+    pearl: "🟡 涵蓋 MRSA 與社區 GNB，但無 PsA 覆蓋且藥價較高；院內情境需併 Anti-PsA 藥物。",
+    dose: { normal: "600mg IV Q12H", ckd: "300mg IV Q12H", hd: "200mg IV Q12H", cvvhd: "400mg IV Q12H", capd: "200mg IV Q12H" }
+  },
+  "Pip-Taz": {
+    cls: "Anti-PsA BL/BLI",
+    pearl: "廣效涵蓋 PsA 與厭氧菌；⚠️ 小心鈉負荷過高 (Na load)，心衰/水腫病人注意。",
+    dose: { normal: "4.5g IV Q6-8H", ckd: "2.25g IV Q6H (PsA: 3.375g Q6H)", hd: "2.25g IV Q8H (HD 後補 0.75g)", cvvhd: "4.5g IV Q8H", capd: "2.25g IV Q8H" }
+  },
+  "Cefo-Sulb": {
+    cls: "Anti-PsA BL/BLI",
+    pearl: "⚠️ 小心 PT prolong（建議評估補充 Vit K）；一般菌 2g/2g Q12H，打 CRAB 用 3g/3g Q8H。",
+    dose: { normal: "2-4g IV Q12H (CRAB: 3g/3g Q8H)", ckd: "2g IV Q12H (依 Sulbactam 調)", hd: "1-2g IV Q12-24H (HD 後)", cvvhd: "2-4g IV Q12H", capd: "1-2g IV Q24H" }
+  },
+  "Ceftazidime": {
+    cls: "Anti-PsA 3GC",
+    pearl: "主打 P. aeruginosa，CNS 穿透力佳；無厭氧菌及 GPC 覆蓋。",
+    dose: { normal: "2g IV Q8H", ckd: "2g IV Q12-24H", hd: "1g IV Q24H (HD 後)", cvvhd: "2g IV Q8-12H", capd: "1g IV Q24H" }
+  },
+  "Cefepime": {
+    cls: "4th-gen Ceph",
+    pearl: "主打 PsA 與 AmpC 產生菌；⚠️ 腎功能不佳時極易發生 CNS AEs（意識混亂、肌抽躍、癲癇）。",
+    dose: { normal: "2g IV Q8H", ckd: "2g IV Q12-24H (小心神經毒性)", hd: "1g IV Q24H (HD 後)", cvvhd: "2g IV Q12H", capd: "1g IV Q24H" }
+  },
+  "Meropenem": {
+    cls: "Anti-PsA Carbapenem",
+    pearl: "廣效涵蓋 ESBL / AmpC / PsA / 厭氧菌；CNS 穿透力佳且較 Imipenem 不易誘發癲癇。",
+    dose: { normal: "1g IV Q8H (CNS: 2g Q8H)", ckd: "1g IV Q12H", hd: "0.5g IV Q24H (HD 後)", cvvhd: "1g IV Q8-12H", capd: "0.5g IV Q24H" }
+  },
+  "Imipenem/Cilastatin": {
+    cls: "Anti-PsA Carbapenem",
+    pearl: "廣效覆蓋（涵蓋部分 E. faecalis）；⚠️ 較 Meropenem 易誘發癲癇 (seizure)，CNS/腎衰小心。",
+    dose: { normal: "500mg IV Q6H", ckd: "250-500mg IV Q8-12H", hd: "250mg IV Q12H (HD 後)", cvvhd: "500mg IV Q8H", capd: "250mg IV Q12H" }
+  },
+
+  // Fluoroquinolones
+  "Moxifloxacin": {
+    cls: "Resp FQ",
+    pearl: "涵蓋非典型病原與部分厭氧菌；⚠️ 小心 QT prolongation 與肝毒性（爆肝）；尿液濃度低。",
+    dose: { normal: "400mg IV/PO QD", ckd: "400mg QD (免調)", hd: "400mg QD (免調)", cvvhd: "400mg QD (免調)", capd: "400mg QD" }
+  },
+  "Nemonoxacin": {
+    cls: "Non-fluorinated Q",
+    pearl: "呼吸系統首選之一（涵蓋部分 MRSA/非典型菌），無 PsA 覆蓋，不適用於 UTI。",
+    dose: { normal: "500mg IV/PO QD", ckd: "500mg QD", hd: "500mg QD", cvvhd: "500mg QD", capd: "500mg QD" }
+  },
+  "Levofloxacin": {
+    cls: "Anti-PsA FQ",
+    pearl: "涵蓋 PsA、非典型菌與泌尿道；Advanced 情境通常不建議單用。",
+    dose: { normal: "750mg IV/PO QD", ckd: "750mg Q48H", hd: "750mg ST → 500mg Q48H", cvvhd: "750mg ST → 500mg Q24H", capd: "500mg Q48H" }
+  },
+  "Ciprofloxacin": {
+    cls: "Anti-PsA FQ",
+    pearl: "主打 PsA 與革蘭氏陰性菌（UTI/IAI）；Advanced 情境通常不建議單用。",
+    dose: { normal: "400mg IV Q8-12H", ckd: "400mg IV Q18-24H", hd: "400mg IV Q24H (HD 後)", cvvhd: "400mg IV Q12H", capd: "400mg IV Q24H" }
+  },
+
+  // Others & Atypical / Anaerobic / MDR
+  "Doxycycline": {
+    cls: "Tetracycline",
+    pearl: "打 Atypical 病原（黴漿菌、披衣菌、立克次體），常併 Beta-lactam 使用。",
+    dose: { normal: "100mg IV/PO Q12H", ckd: "100mg Q12H (免調)", hd: "100mg Q12H (免調)", cvvhd: "100mg Q12H", capd: "100mg Q12H" }
+  },
+  "Azithromycin": {
+    cls: "Macrolide",
+    pearl: "CAP 涵蓋非典型病原（Legionella / Mycoplasma）；注意 QT 延長。",
+    dose: { normal: "500mg IV/PO QD", ckd: "500mg QD (免調)", hd: "500mg QD (免調)", cvvhd: "500mg QD", capd: "500mg QD" }
+  },
+  "Metronidazole": {
+    cls: "Nitroimidazole",
+    pearl: "專打厭氧菌（IAI、吸入性肺炎、手術預防併藥）；注意雙硫侖反應與神經病變。",
+    dose: { normal: "500mg IV Q8H", ckd: "500mg IV Q8H (免調)", hd: "500mg IV Q8H", cvvhd: "500mg IV Q8H", capd: "500mg IV Q8H" }
+  },
+  "TMP-SMX": {
+    cls: "Sulfonamide",
+    pearl: "社區 UTI、Stenotrophomonas、Nocardia 等；注意高血鉀、Cr 假性上升與皮疹。",
+    dose: { normal: "1-2 Amp (80/400) Q8-12H", ckd: "減半劑量 (CrCl 15-30)", hd: "不建議常規使用 (或減量)", cvvhd: "依體重與適應症調整", capd: "減量監測血鉀" }
+  },
+  "Amikacin": {
+    cls: "Aminoglycoside",
+    pearl: "快速殺菌（UTI / ESBL / 協同治療）；注意腎毒性、耳毒性，建議監測血中濃度。",
+    dose: { normal: "15mg/kg IV QD", ckd: "7.5mg/kg Q24-48H (抽 trough)", hd: "5-7.5mg/kg HD 後 (抽濃度)", cvvhd: "7.5-10mg/kg Q24H (抽濃度)", capd: "依血中濃度調整" }
+  },
+  "Gentamicin": {
+    cls: "Aminoglycoside",
+    pearl: "UTI / 心內膜炎協同 / 手術預防替代；注意腎毒性與耳毒性。",
+    dose: { normal: "5mg/kg IV QD (預防: 單劑)", ckd: "延長給藥間隔 (抽濃度)", hd: "1-2mg/kg HD 後 (抽濃度)", cvvhd: "2-3mg/kg Q24H (抽濃度)", capd: "依血中濃度調整" }
+  },
+  "Tigecycline": {
+    cls: "Glycylcycline",
+    pearl: "涵蓋 CRE / CRAB / MRSA / VRE / 厭氧菌，但 4P1M 無效 (Proteus, Providencia, Morganella, PsA)；不適用於 BSI / UTI。",
+    dose: { normal: "100mg ST → 50mg IV Q12H", ckd: "100mg ST → 50mg Q12H (免調)", hd: "50mg Q12H (免調)", cvvhd: "50mg Q12H", capd: "50mg Q12H" }
+  },
+  "Fosfomycin": {
+    cls: "Phosphonic acid",
+    pearl: "打 CRE 需併 Beta-lactam；亦可用於 VRE cUTI；⚠️ 注意高鈉負荷與低血鉀。",
+    dose: { normal: "4-6g IV Q6-8H (PO 3g)", ckd: "4g IV Q12-24H", hd: "2-4g IV HD 後", cvvhd: "4g IV Q8-12H", capd: "2-4g IV Q24H" }
+  },
+  "Polymyxin B": {
+    cls: "Polymyxin",
+    pearl: "CRE / CRAB / MDR-PsA 後線首選（肺炎、BSI、IAI）；主要非腎臟清除，不需依腎功能減量。",
+    dose: { normal: "2.5mg/kg LD → 1.5mg/kg Q12H", ckd: "免依 GFR 減量 (監測腎毒)", hd: "免依 HD 減量", cvvhd: "1.5mg/kg Q12H", capd: "1.5mg/kg Q12H" }
+  },
+  "Polymyxin E": {
+    cls: "Colistin (IV)",
+    pearl: "尿液活性濃度高，適合 CRE/CRAB 泌尿道感染；⚠️ 腎毒性高，需依 GFR 精算 CBA。",
+    dose: { normal: "300mg CBA LD → 150mg Q12H", ckd: "300mg LD → 依 CrCl 調降", hd: "300mg LD → 130mg/d + HD 後補", cvvhd: "300mg LD → 220mg Q12H", capd: "依標準腎衰公式" }
+  },
+  "Inhaled Polymyxin E": {
+    cls: "Inhaled Colistin",
+    pearl: "僅限重症肺炎 (HAP/VAP) 懷疑 CRAB / MDR-PsA 時併用全身性抗生素。",
+    dose: { normal: "2 MU (60-66.8mg CBA) INH Q8-12H", ckd: "同正常 (局部吸入)", hd: "同正常 (局部吸入)", cvvhd: "同正常 (局部吸入)", capd: "同正常 (局部吸入)" }
+  },
+
+  // Anti-MRSA / GPC
+  "Vancomycin": {
+    cls: "Glycopeptide",
+    pearl: "MRSA 首選；⚠️ 腎功能不好要小心，記得抽 Trough / 監測 AUC。",
+    dose: { normal: "25mg/kg LD → 15mg/kg Q12H", ckd: "15mg/kg Q24-48H (抽 trough)", hd: "15-20mg/kg LD → 500mg HD 後", cvvhd: "15mg/kg Q12-24H (抽 trough)", capd: "依 trough 給藥" }
+  },
+  "Teicoplanin": {
+    cls: "Glycopeptide",
+    pearl: "MRSA 選項，腎毒性較 Vancomycin 低；需足量 Loading (12 mg/kg Q12H × 3-5 劑)。",
+    dose: { normal: "12mg/kg Q12H×3 → 12mg/kg QD", ckd: "Loading 後改 Q48H", hd: "Loading 後改 Q72H", cvvhd: "Loading 後改 12mg/kg Q24-48H", capd: "Loading 後改 Q72H" }
+  },
+  "Daptomycin": {
+    cls: "Lipopeptide",
+    pearl: "BSI / SSTI / IAI (MRSA 或 VRE)；擔心 VRSA 打 8-10 mg/kg，擔心 E. faecium 打 10-12 mg/kg；⚠️ 肺炎無效。",
+    dose: { normal: "8-12mg/kg IV QD (監測 CPK)", ckd: "8-12mg/kg IV Q48H", hd: "8-12mg/kg HD 後 (TIW)", cvvhd: "8-10mg/kg IV Q24H", capd: "8-12mg/kg Q48H" }
+  },
+  "Linezolid": {
+    cls: "Oxazolidinone (末線)",
+    caution: true,
+    pearl: "🟡 建議放最後順位；覆蓋 MRSA / VRE，肺部與軟組織穿透佳，但副作用多（血小板低下、乳酸中毒、血清素症候群）。",
+    dose: { normal: "600mg IV/PO Q12H", ckd: "600mg Q12H (免調)", hd: "600mg Q12H (HD 後給)", cvvhd: "600mg Q12H", capd: "600mg Q12H" }
+  },
+  "Clindamycin": {
+    cls: "Lincosamide",
+    pearl: "Beta-lactam 嚴重過敏之手術預防替代，或 STSS / 壞死性筋膜炎抑制毒素併用。",
+    dose: { normal: "600-900mg IV Q8H", ckd: "600-900mg Q8H (免調)", hd: "600-900mg Q8H", cvvhd: "600-900mg Q8H", capd: "600-900mg Q8H" }
+  },
+
+  // ID-Only Restricted Novel Agents (CSMUH)
+  "Zavicefta": {
+    cls: "ID 管制新藥",
+    idOnly: true,
+    pearl: "Ceftazidime-Avibactam：主打 KPC / OXA-48 CRE 與 DTR-PsA；需由感染科醫師開立。",
+    dose: { normal: "2.5g IV Q8H (2hr infusion)", ckd: "0.94g IV Q12H", hd: "0.94g IV Q24-48H (HD 後)", cvvhd: "1.25-2.5g IV Q8-12H", capd: "0.94g Q24-48H" }
+  },
+  "Zerbaxa": {
+    cls: "ID 管制新藥",
+    idOnly: true,
+    pearl: "Ceftolozane-Tazobactam：主打 MDR / DTR P. aeruginosa（肺炎劑量需加倍至 3g Q8H）。",
+    dose: { normal: "1.5g (肺炎 3g) IV Q8H", ckd: "375mg (肺炎 750mg) Q8H", hd: "Loading → 150mg (肺炎 450mg) Q8H", cvvhd: "1.5g IV Q8H", capd: "依腎衰調整" }
+  },
+  "Cefiderocol": {
+    cls: "ID 管制新藥",
+    idOnly: true,
+    pearl: "鐵載體頭孢菌素：涵蓋 MBL (NDM/VIM/IMP)、CRAB、Stenotrophomonas、DTR-PsA。",
+    dose: { normal: "2g IV Q8H (3hr infusion)", ckd: "1g IV Q8H", hd: "0.75g IV Q12H (HD 後)", cvvhd: "1.5-2g IV Q8-12H", capd: "0.75g Q12H" }
+  },
+  "Emblaveo": {
+    cls: "ID 管制新藥",
+    idOnly: true,
+    pearl: "Aztreonam-Avibactam：主打金屬內醯胺酶 (MBL: NDM/IMP/VIM) 產酶 CRE 感染。",
+    dose: { normal: "2g/0.67g LD → 1.5g/0.5g Q6H", ckd: "依 CrCl 調降維持劑量", hd: "依重度腎衰與 HD 指引", cvvhd: "依 CRRT 指引調整", capd: "依腎衰調整" }
+  },
+  "Recarbrio": {
+    cls: "ID 管制新藥",
+    idOnly: true,
+    pearl: "Imipenem-Cilastatin-Relebactam：主打 KPC-CRE 與 DTR-PsA；注意癲癇風險。",
+    dose: { normal: "1.25g IV Q6H", ckd: "0.5-0.75g IV Q6H", hd: "0.5g IV Q6H (HD 後)", cvvhd: "0.75-1.25g IV Q6-8H", capd: "0.5g IV Q6H" }
+  },
+
+  // Antifungals
+  "Anidulafungin": {
+    cls: "Echinocandin",
+    pearl: "念珠菌血症首選之一；非肝腎酵素代謝、藥物交互作用極少；尿液與 CSF 濃度極低。",
+    dose: { normal: "200mg LD → 100mg IV QD", ckd: "免調", hd: "免調", cvvhd: "免調", capd: "免調" }
+  },
+  "Micafungin": {
+    cls: "Echinocandin",
+    pearl: "念珠菌血症首選之一；不需 Loading，尿液與 CSF 穿透力極低。",
+    dose: { normal: "100mg IV QD", ckd: "免調", hd: "免調", cvvhd: "免調", capd: "免調" }
+  },
+  "Caspofungin": {
+    cls: "Echinocandin",
+    pearl: "念珠菌血症首選之一；中重度肝衰竭須減量至 35mg QD；尿液與 CSF 濃度極低。",
+    dose: { normal: "70mg LD → 50mg IV QD", ckd: "免調 (肝硬化 Child B 調 35mg)", hd: "免調", cvvhd: "免調", capd: "免調" }
+  },
+  "Fluconazole": {
+    cls: "Triazole",
+    pearl: "尿液與 CSF 濃度極佳（Fungal UTI / 隱球菌鞏固首選）；對 C. krusei 與麴菌無效。",
+    dose: { normal: "800mg LD → 400mg QD (UTI: 200-400mg)", ckd: "減半 (50% 劑量)", hd: "100% 劑量於每次 HD 後給", cvvhd: "400-800mg QD", capd: "減半" }
+  },
+  "Liposomal Amphotericin B": {
+    cls: "Polyene (L-AmB)",
+    pearl: "廣效抗念珠菌、麴菌、毛黴菌與 CNS 隱球菌；腎毒性較傳統劑型低，但尿液排泄濃度低。",
+    dose: { normal: "3-5mg/kg IV QD", ckd: "3-5mg/kg QD (監測 K/Mg/Cr)", hd: "3-5mg/kg QD", cvvhd: "3-5mg/kg QD", capd: "3-5mg/kg QD" }
+  },
+  "Amphotericin B deoxycholate": {
+    cls: "Polyene (傳統 AmB)",
+    pearl: "可用於抗藥性念珠菌 UTI 或侵襲性念珠菌；⚠️ 腎毒性、輸注反應與低血鉀/低血鎂顯著。",
+    dose: { normal: "0.3-0.7mg/kg IV QD", ckd: "慎用 (高腎毒性風險)", hd: "依感染科評估", cvvhd: "依感染科評估", capd: "慎用" }
+  },
+  "Flucytosine": {
+    cls: "Pyrimidine analog",
+    pearl: "CNS 隱球菌誘導併用或抗藥念珠菌 UTI；⚠️ 易骨髓抑制，腎衰務必大幅延長間隔。",
+    dose: { normal: "25mg/kg PO Q6H", ckd: "25mg/kg PO Q12-24H", hd: "25-50mg/kg HD 後", cvvhd: "25mg/kg Q12H", capd: "25mg/kg Q24H" }
+  },
+  "Voriconazole": {
+    cls: "Triazole",
+    pearl: "侵襲性麴菌 (IPA) 首選，CNS 穿透力佳；⚠️ CrCl <50 避免 IV 劑型 (SBECD 累積)，改 PO 並監測 TDM。",
+    dose: { normal: "6mg/kg Q12H×2 → 4mg/kg Q12H", ckd: "避免 IV 劑型，改 PO 200mg Q12H", hd: "改 PO 200mg Q12H", cvvhd: "優先改 PO (IV 留意 SBECD)", capd: "改 PO 200mg Q12H" }
+  },
+  "Isavuconazole": {
+    cls: "Triazole",
+    pearl: "涵蓋麴菌與毛黴菌 (Mucormycosis)；無 SBECD 腎衰可用 IV，且縮短 QT 間期。",
+    dose: { normal: "200mg Q8H×6 → 200mg QD", ckd: "免調 (IV/PO 皆可)", hd: "免調", cvvhd: "免調", capd: "免調" }
+  },
+  "Posaconazole": {
+    cls: "Triazole",
+    pearl: "涵蓋麴菌與毛黴菌；IV 劑型於 CrCl <50 需注意 SBECD 累積，建議優先使用緩釋錠。",
+    dose: { normal: "300mg Q12H×2 → 300mg QD", ckd: "優先改 PO 緩釋錠 300mg QD", hd: "改 PO 緩釋錠 300mg QD", cvvhd: "優先改 PO 300mg QD", capd: "改 PO 300mg QD" }
+  }
+};
+
+const ID_ONLY_LIST = ["Zavicefta", "Zerbaxa", "Cefiderocol", "Emblaveo", "Recarbrio"];
+
+const BAC_SITES = [
+  { id: "pneumonia", name: "肺炎 Pneumonia", sub: "CAP / 吸入性 / HAP" },
+  { id: "uti", name: "泌尿道感染 UTI", sub: "APN / CAUTI / HAUTI" },
+  { id: "iai", name: "腹腔內感染 IAI", sub: "膽道 / 腹膜炎 / 膿瘍" },
+  { id: "bsi", name: "血流感染 BSI", sub: "PBSI / CRBSI" },
+  { id: "cns", name: "中樞神經 CNS", sub: "腦膜炎 / 術後 / EVD" },
+  { id: "ssti", name: "皮膚軟組織 SSTI", sub: "蜂窩炎 / 足部 / 傷口" },
+  { id: "fn", name: "嗜中性球低下發燒", sub: "Febrile Neutropenia" }
+];
+
+const FUN_SITES = [
+  { id: "candidemia", name: "念珠菌血症", sub: "Candidemia / IC" },
+  { id: "fungal_uti", name: "黴菌性泌尿道", sub: "Fungal UTI" },
+  { id: "ipa", name: "侵襲性麴菌/毛黴", sub: "IPA / Mucormycosis" },
+  { id: "cns_fungal", name: "中樞神經黴菌", sub: "Cryptococcus 等" }
+];
+
+const RISK_FACTORS = [
+  { id: "r1", text: "15 天內使用過全身性抗微生物製劑", level: "hospital" },
+  { id: "r2", text: "過去一年內曾住院 / 轉院病人", level: "hospital" },
+  { id: "r3", text: "護理之家 / 安養中心 / 慢性呼吸照顧 (RCC/RCW)", level: "hospital" },
+  { id: "r4", text: "長期使用類固醇、免疫抑制劑或癌症化放療", level: "hospital" },
+  { id: "r5", text: "其他特殊 host factor（糖尿病、肝硬化、洗腎、多重管路）", level: "hospital" },
+  { id: "r6", text: "嚴重敗血性休克 / 已知帶原 CRE, CRAB, VRE 或困難治療", level: "advanced" }
+];
+
+// ================= STATE =================
+let state = {
+  role: "general", // general | id
+  renal: "normal", // normal | ckd | hd | cvvhd | capd
+  purpose: "therapeutic", // therapeutic | prophylactic
+  pathogen: "bacteria", // bacteria | fungal
+  strategy: "empirical", // empirical | preemptive | targeted
+  bacSite: "pneumonia",
+  aspiration: false,
+  funSite: "candidemia",
+  tier: "community", // community | hospital | advanced
+  risks: new Set(),
+  prophTiming: "pre", // pre | intra | post
+  prophType: "clean", // clean | anaerobe | allergy
+  cart: [], // { name, override, overrideReason }
+  pendingOverride: null // { name, reason }
+};
+
+// ================= RULE ENGINE =================
+function getRecommendations() {
+  let rec = [];
+  let idOnly = [];
+  let notRec = []; // { name, reason }
+  let alerts = [];
+
+  if (state.purpose === "prophylactic") {
+    if (state.prophTiming === "post") {
+      alerts.push({
+        type: "amber",
+        text: "⏱️ <strong>術後防呆鎖定啟動</strong>：手術預防性抗生素於術後醫囑上限自動鎖定 <strong>≤ 48 小時</strong>（常規潔淨手術建議 ≤ 24 小時），逾期將自動停藥。"
+      });
+    }
+    if (state.prophType === "clean") {
+      rec = ["Cefazolin"];
+    } else if (state.prophType === "anaerobe") {
+      rec = ["Cefoxitin", "Cefmetazole", "Flomoxef", "Ampi-Sulb", "Cefazolin", "Metronidazole"];
+      alerts.push({
+        type: "blue",
+        text: "💡 腸胃道、大腸直腸、婦產科或頭頸部手術需涵蓋厭氧菌，可單選 Cephamycin / BL-BLI，或勾選 Cefazolin + Metronidazole。"
+      });
+    } else {
+      rec = ["Vancomycin", "Teicoplanin", "Clindamycin", "Gentamicin"];
+    }
+    notRec = [
+      { name: "Ceftriaxone", reason: "三代頭孢不建議作為常規手術預防，易誘發 ESBL 與抗藥性菌株。" },
+      { name: "Pip-Taz", reason: "抗綠膿桿菌廣效藥物不建議用於常規手術預防。" },
+      { name: "Cefepime", reason: "抗綠膿桿菌四代頭孢不建議用於常規手術預防。" },
+      { name: "Meropenem", reason: "後線 Carbapenem 禁止作為常規手術預防。" },
+      { name: "Ertapenem", reason: "非特定大腸直腸例外情境，不建議作為常規手術預防。" }
+    ];
+    return { rec, idOnly, notRec, alerts };
+  }
+
+  // THERAPEUTIC - FUNGAL
+  if (state.pathogen === "fungal") {
+    if (state.funSite === "candidemia") {
+      rec = ["Anidulafungin", "Micafungin", "Caspofungin", "Fluconazole", "Liposomal Amphotericin B", "Amphotericin B deoxycholate"];
+      notRec = [
+        { name: "Flucytosine", reason: "單獨使用極易產生抗藥性，不建議單藥治療念珠菌血症。" }
+      ];
+    } else if (state.funSite === "fungal_uti") {
+      rec = ["Fluconazole", "Amphotericin B deoxycholate", "Flucytosine", "Voriconazole"];
+      notRec = [
+        { name: "Anidulafungin", reason: "Echinocandin 尿液排泄濃度極低（<1%），泌尿道感染治療失敗率高。" },
+        { name: "Micafungin", reason: "Echinocandin 尿液排泄濃度極低（<1%），泌尿道感染治療失敗率高。" },
+        { name: "Caspofungin", reason: "Echinocandin 尿液排泄濃度極低（<2%），泌尿道感染治療失敗率高。" },
+        { name: "Liposomal Amphotericin B", reason: "微脂體劑型腎小管排泄與尿液活性濃度極低，不適用於 Fungal UTI。" },
+        { name: "Posaconazole", reason: "尿液原型排泄濃度極低，不建議用於泌尿道黴菌感染。" },
+        { name: "Isavuconazole", reason: "尿液原型排泄濃度極低（<1%），不建議用於泌尿道黴菌感染。" }
+      ];
+    } else if (state.funSite === "ipa") {
+      rec = ["Voriconazole", "Isavuconazole", "Posaconazole", "Liposomal Amphotericin B"];
+      notRec = [
+        { name: "Fluconazole", reason: "Fluconazole 對麴菌 (Aspergillus) 與毛黴菌 (Mucorales) 天然無效。" }
+      ];
+    } else if (state.funSite === "cns_fungal") {
+      rec = ["Liposomal Amphotericin B", "Flucytosine", "Fluconazole", "Voriconazole"];
+      notRec = [
+        { name: "Anidulafungin", reason: "分子量過大無法有效穿透血腦屏障 (BBB)，CSF 濃度不足。" },
+        { name: "Micafungin", reason: "分子量過大無法有效穿透血腦屏障 (BBB)，CSF 濃度不足。" },
+        { name: "Caspofungin", reason: "分子量過大無法有效穿透血腦屏障 (BBB)，CSF 濃度不足。" }
+      ];
+    }
+    return { rec, idOnly, notRec, alerts };
+  }
+
+  // THERAPEUTIC - BACTERIA
+  const site = state.bacSite;
+  let tier = state.tier;
+
+  // Special check for FN
+  if (site === "fn" && tier === "community") {
+    alerts.push({
+      type: "amber",
+      text: "⚠️ <strong>嗜中性球低下發燒（Febrile Neutropenia）</strong>不論來源皆須立即涵蓋 <i>P. aeruginosa</i>，已自動為您呈現 Anti-PsA 建議清單並將未涵蓋 PsA 之窄效藥物移至不建議區。"
+    });
+  }
+
+  if (site === "pneumonia") {
+    if (tier === "community") {
+      if (state.aspiration) {
+        rec = ["Ampi-Sulb", "Amo-Clav", "Flomoxef", "Ceftriaxone", "Cefotaxime", "Metronidazole", "Moxifloxacin", "Ertapenem", "Doxycycline", "Cefazolin", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Linezolid"];
+        alerts.push({ type: "blue", text: "💡 已開啟「吸入性肺炎」：優先將厭氧菌覆蓋選項（Ampi-Sulb / Amo-Clav / Flomoxef / 3GC + Metronidazole / Moxifloxacin / Ertapenem）排至前段。" });
+      } else {
+        rec = ["Ceftriaxone", "Cefotaxime", "Amo-Clav", "Ampi-Sulb", "Cefazolin", "Moxifloxacin", "Nemonoxacin", "Doxycycline", "Azithromycin", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Linezolid"];
+      }
+      notRec = [
+        { name: "Daptomycin", reason: "會被肺泡表面張力素 (Pulmonary surfactant) 去活化，嚴禁使用於肺炎。" },
+        { name: "Pip-Taz", reason: "社區型無院內/抗藥風險，不建議常規開立抗綠膿桿菌廣效藥物。" },
+        { name: "Cefepime", reason: "社區型無院內/抗藥風險，不建議常規開立抗綠膿桿菌廣效藥物。" },
+        { name: "Meropenem", reason: "社區型無院內/抗藥風險，避免過度使用後線 Carbapenem。" }
+      ];
+    } else if (tier === "hospital") {
+      rec = ["Cefepime", "Cefo-Sulb", "Pip-Taz", "Ceftazidime", "Levofloxacin", "Meropenem", "Imipenem/Cilastatin", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Linezolid"];
+      notRec = [
+        { name: "Daptomycin", reason: "會被肺泡表面張力素 (Pulmonary surfactant) 去活化，嚴禁使用於肺炎。" }
+      ];
+    } else {
+      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Inhaled Polymyxin E", "Vancomycin", "Teicoplanin", "Linezolid"];
+      idOnly = [...ID_ONLY_LIST];
+      notRec = [
+        { name: "Daptomycin", reason: "會被肺泡表面張力素 (Pulmonary surfactant) 去活化，嚴禁使用於肺炎。" }
+      ];
+    }
+  } else if (site === "uti") {
+    if (tier === "community") {
+      rec = ["Cefazolin", "Cefmetazole", "Ceftriaxone", "Cefotaxime", "TMP-SMX", "Amikacin", "Gentamicin", "Ertapenem", "Vancomycin", "Teicoplanin", "Linezolid"];
+      notRec = [
+        { name: "Tigecycline", reason: "血中與尿液排泄濃度極低，泌尿道感染與菌血症失敗率極高。" },
+        { name: "Moxifloxacin", reason: "主要經肝膽代謝，尿液活性濃度不足，不適用於 UTI。" },
+        { name: "Nemonoxacin", reason: "尿液排泄濃度低，不適用於泌尿道感染。" },
+        { name: "Pip-Taz", reason: "社區型 UTI 無 MDR 風險，不建議直接開立 Anti-PsA 藥物。" },
+        { name: "Meropenem", reason: "社區型 UTI 無 MDR 風險，請先選用窄效首選藥物。" }
+      ];
+    } else if (tier === "hospital") {
+      rec = ["Pip-Taz", "Cefepime", "Cefo-Sulb", "Ceftazidime", "Levofloxacin", "Ciprofloxacin", "Meropenem", "Imipenem/Cilastatin", "Fosfomycin", "Vancomycin", "Teicoplanin", "Linezolid"];
+      notRec = [
+        { name: "Tigecycline", reason: "血中與尿液排泄濃度極低，泌尿道感染治療失敗率極高。" },
+        { name: "Moxifloxacin", reason: "尿液活性濃度不足，不適用於 UTI。" },
+        { name: "Nemonoxacin", reason: "尿液排泄濃度低，不適用於 UTI。" }
+      ];
+    } else {
+      rec = ["Polymyxin E", "Fosfomycin", "Meropenem", "Imipenem/Cilastatin"];
+      idOnly = [...ID_ONLY_LIST];
+      notRec = [
+        { name: "Tigecycline", reason: "血中與尿液排泄濃度極低，泌尿道感染治療失敗率極高。" },
+        { name: "Moxifloxacin", reason: "尿液活性濃度不足，不適用於 UTI。" },
+        { name: "Nemonoxacin", reason: "尿液排泄濃度低，不適用於 UTI。" }
+      ];
+    }
+  } else if (site === "iai") {
+    if (tier === "community") {
+      rec = ["Cefoxitin", "Flomoxef", "Ceftriaxone", "Cefotaxime", "Metronidazole", "Cefazolin", "Ampi-Sulb", "Amo-Clav", "Tigecycline", "Moxifloxacin", "Vancomycin", "Teicoplanin", "Linezolid"];
+      alerts.push({ type: "blue", text: "💡 腹腔內感染若選用 Ceftriaxone / Cefotaxime / Cefazolin，請記得一併勾選 <strong>Metronidazole</strong> 涵蓋厭氧菌。" });
+      notRec = [
+        { name: "Pip-Taz", reason: "社區型輕中度 IAI 無院內風險，不建議直接開立 Anti-PsA 藥物。" },
+        { name: "Cefepime", reason: "社區型輕中度 IAI 無院內風險，且單用不涵蓋厭氧菌。" },
+        { name: "Meropenem", reason: "社區型 IAI 請先評估一般窄效藥物，避免過度升階。" }
+      ];
+    } else if (tier === "hospital") {
+      rec = ["Ceftazidime", "Pip-Taz", "Cefepime", "Cefo-Sulb", "Levofloxacin", "Ciprofloxacin", "Metronidazole", "Meropenem", "Imipenem/Cilastatin", "Tigecycline", "Daptomycin", "Vancomycin", "Teicoplanin", "Linezolid"];
+      alerts.push({ type: "blue", text: "💡 若有 <strong>VRE 風險</strong>（重大手術、廣效抗生素暴露、VRE 帶原），可從建議池加選 Tigecycline、Daptomycin 或 Linezolid；選 Ceftazidime/Cefepime/FQ 請評估加選 Metronidazole。" });
+      notRec = [];
+    } else {
+      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Daptomycin", "Metronidazole", "Tigecycline", "Linezolid"];
+      idOnly = [...ID_ONLY_LIST];
+      notRec = [];
+    }
+  } else if (site === "bsi") {
+    if (tier === "community") {
+      rec = ["Cefazolin", "Oxacillin", "Ceftriaxone", "Cefotaxime", "Amo-Clav", "Ampi-Sulb", "Moxifloxacin", "Nemonoxacin", "Ceftaroline", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid"];
+      notRec = [
+        { name: "Tigecycline", reason: "血中藥物濃度極低（分佈體積大），菌血症治療失敗與死亡率顯著升高。" },
+        { name: "Inhaled Polymyxin E", reason: "局部吸入劑型無全身血中濃度，不適用於血流感染。" },
+        { name: "Pip-Taz", reason: "社區型血流感染無抗藥風險，不建議常規開立 Anti-PsA 藥物。" },
+        { name: "Meropenem", reason: "社區型血流感染無抗藥風險，避免過度使用後線 Carbapenem。" }
+      ];
+    } else if (tier === "hospital") {
+      rec = ["Cefepime", "Cefo-Sulb", "Pip-Taz", "Ceftazidime", "Levofloxacin", "Meropenem", "Imipenem/Cilastatin", "Ceftaroline", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid"];
+      notRec = [
+        { name: "Tigecycline", reason: "血中藥物濃度極低，菌血症治療失敗與死亡率顯著升高。" },
+        { name: "Inhaled Polymyxin E", reason: "局部吸入劑型無全身血中濃度，不適用於血流感染。" }
+      ];
+    } else {
+      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Daptomycin", "Vancomycin", "Teicoplanin", "Linezolid"];
+      idOnly = [...ID_ONLY_LIST];
+      notRec = [
+        { name: "Tigecycline", reason: "血中藥物濃度極低，菌血症治療失敗與死亡率顯著升高。" },
+        { name: "Inhaled Polymyxin E", reason: "局部吸入劑型無全身血中濃度，不適用於血流感染。" }
+      ];
+    }
+  } else if (site === "cns") {
+    if (tier === "community") {
+      rec = ["Ceftriaxone", "Vancomycin", "Ampicillin"];
+      alerts.push({ type: "blue", text: "💡 社區型腦膜炎 Ceftriaxone 須使用腦膜炎劑量（2g Q12H）；年齡 >50 歲或免疫不全請加選 Ampicillin 涵蓋 <i>Listeria</i>。" });
+    } else if (tier === "hospital") {
+      rec = ["Ceftazidime", "Meropenem", "Imipenem/Cilastatin", "Vancomycin"];
+      alerts.push({ type: "amber", text: "⚠️ CNS 感染使用 <strong>Imipenem/Cilastatin</strong> 較 Meropenem 容易誘發癲癇 (Seizure)，建議優先考量 Meropenem 或 Ceftazidime。" });
+    } else {
+      rec = [];
+      idOnly = [...ID_ONLY_LIST];
+      alerts.push({
+        type: "purple",
+        text: "🛡️ <strong>中樞神經感染（Advanced / 高度抗藥）</strong>：此類情境藥物穿透力與劑量極具挑戰性，<strong>請照會感染科醫師評估並開立</strong>。"
+      });
+    }
+    notRec = [
+      { name: "Cefazolin", reason: "無法有效穿透血腦屏障 (BBB)，不適用於中樞神經感染。" },
+      { name: "Ertapenem", reason: "CSF 穿透力差且較易誘發中樞神經副作用，不建議用於 CNS 感染。" },
+      { name: "Tigecycline", reason: "腦脊髓液 (CSF) 濃度極低，不適用於 CNS 感染。" },
+      { name: "Daptomycin", reason: "穿透血腦屏障比例極低，不建議用於常規中樞神經感染。" }
+    ];
+  } else if (site === "ssti") {
+    if (tier === "community") {
+      rec = ["Cefazolin", "Oxacillin", "Ampi-Sulb", "Amo-Clav", "Ceftriaxone", "Cefotaxime", "Moxifloxacin", "Nemonoxacin", "Tigecycline", "Ceftaroline", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid"];
+      notRec = [
+        { name: "Pip-Taz", reason: "社區單純皮膚軟組織感染無需覆蓋綠膿桿菌。" },
+        { name: "Cefepime", reason: "社區單純皮膚軟組織感染無需覆蓋綠膿桿菌。" },
+        { name: "Meropenem", reason: "社區單純皮膚軟組織感染避免過度使用後線藥物。" }
+      ];
+    } else if (tier === "hospital") {
+      rec = ["Cefepime", "Cefo-Sulb", "Pip-Taz", "Ceftazidime", "Levofloxacin", "Meropenem", "Imipenem/Cilastatin", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid"];
+      notRec = [];
+    } else {
+      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Daptomycin", "Vancomycin", "Teicoplanin", "Linezolid"];
+      idOnly = [...ID_ONLY_LIST];
+      notRec = [];
+    }
+  } else if (site === "fn") {
+    if (tier === "advanced") {
+      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Vancomycin", "Teicoplanin", "Daptomycin", "Metronidazole", "Linezolid"];
+      idOnly = [...ID_ONLY_LIST];
+    } else {
+      rec = ["Cefepime", "Pip-Taz", "Ceftazidime", "Cefo-Sulb", "Meropenem", "Imipenem/Cilastatin", "Levofloxacin", "Vancomycin", "Teicoplanin", "Daptomycin", "Metronidazole", "Linezolid"];
+    }
+    notRec = [
+      { name: "Cefazolin", reason: "無法涵蓋 P. aeruginosa，不可作為嗜中性球低下發燒之基礎用藥。" },
+      { name: "Ceftriaxone", reason: "無法涵蓋 P. aeruginosa，不可作為嗜中性球低下發燒之基礎用藥。" },
+      { name: "Cefotaxime", reason: "無法涵蓋 P. aeruginosa，不可作為嗜中性球低下發燒之基礎用藥。" },
+      { name: "Ertapenem", reason: "無法涵蓋 P. aeruginosa，不可作為嗜中性球低下發燒之基礎用藥。" },
+      { name: "Ampi-Sulb", reason: "無法涵蓋 P. aeruginosa，不可作為嗜中性球低下發燒之基礎用藥。" },
+      { name: "Amo-Clav", reason: "無法涵蓋 P. aeruginosa，不可作為嗜中性球低下發燒之基礎用藥。" },
+      { name: "Moxifloxacin", reason: "無法涵蓋 P. aeruginosa，不可作為嗜中性球低下發燒之基礎用藥。" },
+      { name: "Tigecycline", reason: "對 P. aeruginosa 天然無效且血中濃度低，不可用於 FN 經驗性基礎治療。" }
+    ];
+  }
+
+  return { rec, idOnly, notRec, alerts };
+}
+
+// ================= UI INTERACTIONS =================
+function setRole(role) {
+  state.role = role;
+  document.getElementById("roleGeneral").className = "role-btn" + (role === "general" ? " active" : "");
+  document.getElementById("roleID").className = "role-btn" + (role === "id" ? " active id-role" : "");
+  renderDrugs();
+}
+
+function setRenal(renal) {
+  state.renal = renal;
+  document.querySelectorAll("#renalBtns .pill-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.renal === renal);
+  });
+  const map = {
+    normal: { txt: "Cr 0.79 · GFR 75", warn: false },
+    ckd: { txt: "Cr 2.45 · GFR 25", warn: true },
+    hd: { txt: "ESRD on HD (TIW)", warn: true },
+    cvvhd: { txt: "AKI on CVVHD", warn: true },
+    capd: { txt: "ESRD on CAPD", warn: true }
+  };
+  document.getElementById("renalLabVal").textContent = map[renal].txt;
+  document.getElementById("renalLabBox").className = "lab-box" + (map[renal].warn ? " warn" : "");
+  renderDrugs();
+  renderCart();
+}
+
+function setPurpose(purpose) {
+  state.purpose = purpose;
+  document.getElementById("purposeTher").classList.toggle("active", purpose === "therapeutic");
+  document.getElementById("purposeProph").classList.toggle("active", purpose === "prophylactic");
+  document.getElementById("therapeuticPanel").style.display = purpose === "therapeutic" ? "block" : "none";
+  document.getElementById("prophylacticPanel").style.display = purpose === "prophylactic" ? "block" : "none";
+  render();
+}
+
+function setPathogen(path) {
+  state.pathogen = path;
+  document.getElementById("pathBac").classList.toggle("active", path === "bacteria");
+  document.getElementById("pathFun").classList.toggle("active", path === "fungal");
+  document.getElementById("bacSiteBlock").style.display = path === "bacteria" ? "block" : "none";
+  document.getElementById("funSiteBlock").style.display = path === "fungal" ? "block" : "none";
+  document.getElementById("tierBlock").style.display = path === "bacteria" ? "block" : "none";
+  document.getElementById("riskFactorsBlock").style.display = path === "bacteria" ? "block" : "none";
+  render();
+}
+
+function setStrategy(s) {
+  state.strategy = s;
+  document.getElementById("stratEmp").classList.toggle("active", s === "empirical");
+  document.getElementById("stratPre").classList.toggle("active", s === "preemptive");
+  document.getElementById("stratTar").classList.toggle("active", s === "targeted");
+  document.getElementById("targetedCultureBox").style.display = s === "targeted" ? "block" : "none";
+  renderBanner();
+}
+
+function setBacSite(id) {
+  state.bacSite = id;
+  document.getElementById("aspirationToggleWrap").style.display = (id === "pneumonia" && state.tier === "community") ? "flex" : "none";
+  render();
+}
+
+function toggleAspiration() {
+  state.aspiration = document.getElementById("aspirationCheck").checked;
+  render();
+}
+
+function setFunSite(id) {
+  state.funSite = id;
+  render();
+}
+
+function setTier(t) {
+  state.tier = t;
+  document.getElementById("tierComm").classList.toggle("active", t === "community");
+  document.getElementById("tierHosp").classList.toggle("active", t === "hospital");
+  document.getElementById("tierAdv").classList.toggle("active", t === "advanced");
+  document.getElementById("aspirationToggleWrap").style.display = (state.bacSite === "pneumonia" && t === "community") ? "flex" : "none";
+  render();
+}
+
+function toggleRisk(id) {
+  if (state.risks.has(id)) state.risks.delete(id);
+  else state.risks.add(id);
+
+  // Auto-suggest tier from risks
+  let hasAdv = false, hasHosp = false;
+  RISK_FACTORS.forEach(rf => {
+    if (state.risks.has(rf.id)) {
+      if (rf.level === "advanced") hasAdv = true;
+      else hasHosp = true;
+    }
+  });
+  if (hasAdv) setTier("advanced");
+  else if (hasHosp) setTier("hospital");
+  else setTier("community");
+}
+
+function clearRisks() {
+  state.risks.clear();
+  document.querySelectorAll("#riskChecklist input").forEach(i => i.checked = false);
+  setTier("community");
+}
+
+function setProphTiming(t) {
+  state.prophTiming = t;
+  document.getElementById("prophPre").classList.toggle("active", t === "pre");
+  document.getElementById("prophIntra").classList.toggle("active", t === "intra");
+  document.getElementById("prophPost").classList.toggle("active", t === "post");
+  render();
+}
+
+function setProphType(t) {
+  state.prophType = t;
+  document.getElementById("prophClean").classList.toggle("active", t === "clean");
+  document.getElementById("prophAnaerobe").classList.toggle("active", t === "anaerobe");
+  document.getElementById("prophAllergy").classList.toggle("active", t === "allergy");
+  render();
+}
+
+// Presets
+function applyPreset(key) {
+  clearCart();
+  clearRisks();
+  state.aspiration = false;
+  document.getElementById("aspirationCheck").checked = false;
+
+  if (key === "cap") {
+    setRole("general");
+    setRenal("normal");
+    setPurpose("therapeutic");
+    setPathogen("bacteria");
+    setStrategy("empirical");
+    setBacSite("pneumonia");
+    setTier("community");
+  } else if (key === "hauti") {
+    setRole("general");
+    setRenal("ckd");
+    setPurpose("therapeutic");
+    setPathogen("bacteria");
+    setStrategy("empirical");
+    setBacSite("uti");
+    state.risks.add("r1");
+    document.getElementById("rf_r1").checked = true;
+    setTier("hospital");
+  } else if (key === "haiai") {
+    setRole("general");
+    setRenal("normal");
+    setPurpose("therapeutic");
+    setPathogen("bacteria");
+    setStrategy("empirical");
+    setBacSite("iai");
+    state.risks.add("r2");
+    document.getElementById("rf_r2").checked = true;
+    setTier("hospital");
+  } else if (key === "cns_adv") {
+    setRole("general");
+    setRenal("normal");
+    setPurpose("therapeutic");
+    setPathogen("bacteria");
+    setStrategy("empirical");
+    setBacSite("cns");
+    state.risks.add("r6");
+    document.getElementById("rf_r6").checked = true;
+    setTier("advanced");
+  } else if (key === "fungal_uti") {
+    setRole("general");
+    setRenal("normal");
+    setPurpose("therapeutic");
+    setPathogen("fungal");
+    setStrategy("targeted");
+    setFunSite("fungal_uti");
+  } else if (key === "proph_post") {
+    setRole("general");
+    setRenal("normal");
+    setPurpose("prophylactic");
+    setProphTiming("post");
+    setProphType("anaerobe");
+  }
+}
+
+// Cart & Modals
+function handleDrugClick(name, category, reason) {
+  const existingIdx = state.cart.findIndex(c => c.name === name);
+  if (existingIdx >= 0) {
+    state.cart.splice(existingIdx, 1);
+    renderDrugs();
+    renderCart();
+    return;
+  }
+
+  if (category === "idOnly" && state.role !== "id") {
+    document.getElementById("lockDrugName").textContent = name;
+    openModal("idLockModal");
+    return;
+  }
+
+  if (category === "notRec") {
+    state.pendingOverride = { name, reason };
+    document.getElementById("ovDrugName").textContent = name;
+    document.getElementById("ovReason").textContent = "不建議原因：" + reason;
+    document.getElementById("ovPresetReason").value = "";
+    document.getElementById("ovText").value = "";
+    openModal("overrideModal");
+    return;
+  }
+
+  state.cart.push({ name, override: false, overrideReason: "" });
+  renderDrugs();
+  renderCart();
+}
+
+function syncOverrideSelect() {
+  const val = document.getElementById("ovPresetReason").value;
+  if (val) document.getElementById("ovText").value = val;
+}
+
+function confirmOverride() {
+  const txt = document.getElementById("ovText").value.trim();
+  if (!txt) {
+    alert("請填寫覆寫理由才能開立不建議藥品。");
+    return;
+  }
+  state.cart.push({
+    name: state.pendingOverride.name,
+    override: true,
+    overrideReason: txt
+  });
+  closeModal("overrideModal");
+  renderDrugs();
+  renderCart();
+}
+
+function removeFromCart(name) {
+  state.cart = state.cart.filter(c => c.name !== name);
+  renderDrugs();
+  renderCart();
+}
+
+function clearCart() {
+  state.cart = [];
+  renderDrugs();
+  renderCart();
+}
+
+function switchToIDAndClose() {
+  setRole("id");
+  closeModal("idLockModal");
+}
+
+function openModal(id) { document.getElementById(id).classList.add("open"); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+function openSummaryModal() {
+  const roleLabel = state.role === "id" ? "感染科醫師 (ID)" : "一般科醫師";
+  const renalLabels = { normal: "正常 (GFR 75)", ckd: "CKD (GFR 25)", hd: "HD", cvvhd: "CVVHD", capd: "CAPD" };
+  let indLine = "";
+  if (state.purpose === "prophylactic") {
+    const tMap = { pre: "術前", intra: "術中", post: "術後 (自動鎖定 ≤48hr)" };
+    const pMap = { clean: "一般潔淨／常規手術", anaerobe: "需涵蓋厭氧菌之手術", allergy: "Beta-lactam 過敏或 MRSA 帶原" };
+    indLine = `使用目的：預防性手術抗生素\n使用時機：${tMap[state.prophTiming]}\n手術情境：${pMap[state.prophType]}`;
+  } else {
+    const stratMap = { empirical: "經驗性 Empirical", preemptive: "搶先性 Preemptive", targeted: "針對性 Targeted" };
+    if (state.pathogen === "fungal") {
+      const fObj = FUN_SITES.find(x => x.id === state.funSite);
+      indLine = `使用目的：治療性（黴菌 Antifungal）\n治療策略：${stratMap[state.strategy]}\n感染部位：${fObj.name} (${fObj.sub})`;
+    } else {
+      const bObj = BAC_SITES.find(x => x.id === state.bacSite);
+      const tierMap = { community: "社區型 Community", hospital: "院內/照護 Hospital-acquired", advanced: "進階抗藥 Advanced" };
+      const asp = (state.bacSite === "pneumonia" && state.tier === "community" && state.aspiration) ? " [含吸入性肺炎]" : "";
+      indLine = `使用目的：治療性（細菌 Antibacterial）\n治療策略：${stratMap[state.strategy]}\n感染部位：${bObj.name}${asp}\n風險分層：${tierMap[state.tier]}`;
+    }
+  }
+
+  let hasOverride = false;
+  let drugLines = state.cart.map((c, idx) => {
+    const d = DRUGS[c.name];
+    const dose = d ? d.dose[state.renal] : "依標準劑量";
+    if (c.override) {
+      hasOverride = true;
+      return `  ${idx + 1}. ${c.name} — 建議劑量：${dose}\n     [⚠️ Soft-Stop 覆寫理由] ${c.overrideReason}\n     [審查狀態] 已自動觸發感染科審查`;
+    }
+    return `  ${idx + 1}. ${c.name} — 建議劑量：${dose} [🟢 符合指引]`;
+  }).join("\n");
+
+  const out = `【適應症導向抗生素處方紀錄 (IBP)】
+開立角色：${roleLabel}
+腎功能狀態：${renalLabels[state.renal]}
+----------------------------------------
+${indLine}
+----------------------------------------
+已選處方藥品（共 ${state.cart.length} 項）：
+${drugLines}
+----------------------------------------
+系統審查註記：${hasOverride ? "含不建議用藥覆寫，已自動派送感染科事後/事前審查。" : "全數符合適應症建議清單，綠色通關。"}`;
+
+  document.getElementById("summaryText").textContent = out;
+  openModal("summaryModal");
+}
+
+function copySummary() {
+  const txt = document.getElementById("summaryText").textContent;
+  navigator.clipboard.writeText(txt).then(() => {
+    alert("已複製處方摘要至剪貼簿！");
+  }).catch(() => {
+    alert("請手動選取上方文字複製。");
+  });
+}
+
+// ================= RENDERING =================
+function initStaticControls() {
+  const bacGrid = document.getElementById("bacSiteGrid");
+  bacGrid.innerHTML = BAC_SITES.map(s => `
+    <button class="site-btn" id="bac_${s.id}" onclick="setBacSite('${s.id}')">
+      ${s.name}<span>${s.sub}</span>
+    </button>
+  `).join("");
+
+  const funGrid = document.getElementById("funSiteGrid");
+  funGrid.innerHTML = FUN_SITES.map(s => `
+    <button class="site-btn" id="fun_${s.id}" onclick="setFunSite('${s.id}')">
+      ${s.name}<span>${s.sub}</span>
+    </button>
+  `).join("");
+
+  const rfList = document.getElementById("riskChecklist");
+  rfList.innerHTML = RISK_FACTORS.map(rf => `
+    <label class="check-item">
+      <input type="checkbox" id="rf_${rf.id}" onchange="toggleRisk('${rf.id}')">
+      <span>${rf.text}</span>
+    </label>
+  `).join("");
+}
+
+function renderBanner() {
+  const el = document.getElementById("contextBanner");
+  let title = "", sub = "", badges = [];
+
+  if (state.purpose === "prophylactic") {
+    const tMap = { pre: "術前", intra: "術中", post: "術後 ≤48hr" };
+    const pMap = { clean: "一般潔淨／常規手術", anaerobe: "需涵蓋厭氧菌之手術", allergy: "Beta-lactam 過敏 / MRSA 帶原" };
+    title = `手術預防性抗生素：${pMap[state.prophType]}`;
+    sub = "依手術類型動態篩選預防性藥物，並將不當廣效抗生素排入不建議區";
+    badges = ["預防性", tMap[state.prophTiming]];
+  } else if (state.pathogen === "fungal") {
+    const fObj = FUN_SITES.find(x => x.id === state.funSite);
+    const sMap = { empirical: "Empirical", preemptive: "Preemptive", targeted: "Targeted" };
+    title = `黴菌感染：${fObj.name}`;
+    sub = `依部位 PK/PD 穿透力篩選抗黴菌藥物（${fObj.sub}）`;
+    badges = ["治療性 · 黴菌", sMap[state.strategy]];
+  } else {
+    const bObj = BAC_SITES.find(x => x.id === state.bacSite);
+    const tierMap = { community: "社區型 Community", hospital: "院內/照護 Hospital", advanced: "進階抗藥 Advanced" };
+    const sMap = { empirical: "Empirical", preemptive: "Preemptive", targeted: "Targeted" };
+    title = `細菌感染：${bObj.name}` + (state.bacSite === "pneumonia" && state.tier === "community" && state.aspiration ? "（吸入性）" : "");
+    sub = `已依「部位 × ${tierMap[state.tier]}」完成分層推薦，並整合 MRSA 選項與 PK/PD 防呆`;
+    badges = ["治療性 · 細菌", sMap[state.strategy], tierMap[state.tier]];
+  }
+
+  el.innerHTML = `
+    <div>
+      <h2>${title}</h2>
+      <p>${sub}</p>
+    </div>
+    <div class="context-badges">
+      ${badges.map(b => `<span class="c-badge">${b}</span>`).join("")}
+    </div>
+  `;
+}
+
+function buildDrugCard(name, category, notRecReason) {
+  const d = DRUGS[name] || { cls: "Antibiotic", pearl: "", dose: { normal: "標準劑量", ckd: "依腎功能調整", hd: "依 HD 調整", cvvhd: "依 CRRT 調整", capd: "依 CAPD 調整" } };
+  const isSelected = state.cart.some(c => c.name === name);
+  const isLocked = (category === "idOnly" && state.role !== "id");
+
+  let classes = "drug-card";
+  if (isSelected) classes += " selected";
+  if (category === "rec" && d.caution) classes += " caution";
+  if (category === "notRec") classes += " notrec";
+  if (isLocked) classes += " locked";
+
+  let tagHtml = `<span class="drug-class">${d.cls}</span>`;
+  if (category === "idOnly") tagHtml = `<span class="drug-class id-tag">${isLocked ? "🔒 限感染科" : "🛡️ ID 已解鎖"}</span>`;
+  else if (category === "notRec") tagHtml = `<span class="drug-class red-tag">🔴 不建議</span>`;
+  else if (d.caution) tagHtml = `<span class="drug-class caution-tag">🟡 次選 / 注意</span>`;
+
+  const doseStr = d.dose[state.renal] || d.dose.normal;
+  const escapedReason = (notRecReason || "").replace(/'/g, "\\'");
+
+  let footerRight = isSelected ? "✓ 已加入處方車" : (isLocked ? "需照會感染科" : "+ 點擊選擇");
+  if (category === "notRec" && !isSelected) footerRight = "⚠️ 點擊可覆寫";
+
+  return `
+    <div class="${classes}" onclick="handleDrugClick('${name}', '${category}', '${escapedReason}')">
+      <div>
+        <div class="drug-top">
+          <div class="drug-name">${name}</div>
+          ${tagHtml}
+        </div>
+        <div class="drug-dose" style="margin-top:7px;">劑量參考：${doseStr}</div>
+        ${d.pearl ? `<div class="drug-pearl" style="margin-top:6px;">${d.pearl}</div>` : ""}
+        ${category === "notRec" ? `<div class="drug-reason" style="margin-top:6px;">不建議原因：${notRecReason}</div>` : ""}
+      </div>
+      <div class="drug-footer">
+        <span style="color:var(--text-light);">${d.cls}</span>
+        <span class="select-ind">${footerRight}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderDrugs() {
+  const { rec, idOnly, notRec, alerts } = getRecommendations();
+  const q = document.getElementById("drugSearch").value.trim().toLowerCase();
+
+  const filterName = (n) => !q || n.toLowerCase().includes(q) || (DRUGS[n] && (DRUGS[n].pearl.toLowerCase().includes(q) || DRUGS[n].cls.toLowerCase().includes(q)));
+
+  const recFiltered = rec.filter(filterName);
+  const idFiltered = idOnly.filter(filterName);
+  const notRecFiltered = notRec.filter(item => filterName(item.name));
+
+  // Alerts
+  document.getElementById("alertsContainer").innerHTML = alerts.map(a => `
+    <div class="alert-box ${a.type}"><div>${a.text}</div></div>
+  `).join("");
+
+  let html = "";
+
+  // 1. Recommended
+  html += `
+    <div class="tier-section">
+      <div class="tier-header rec">
+        <span>🟢 建議使用（依適應症與偏好排序，含 🟡 次選提醒）</span>
+        <span>${recFiltered.length} 項</span>
+      </div>
+      ${recFiltered.length > 0
+        ? `<div class="drug-grid">${recFiltered.map(n => buildDrugCard(n, "rec")).join("")}</div>`
+        : `<div style="padding:14px; background:#fff; border:1px dashed var(--border-strong); border-radius:8px; font-size:13px; color:var(--text-muted);">目前條件無一般建議藥品（請參考下方感染科管制藥或清除搜尋條件）。</div>`
+      }
+    </div>
+  `;
+
+  // 2. ID-only Restricted
+  if (idOnly.length > 0) {
+    html += `
+      <div class="tier-section">
+        <div class="tier-header idonly">
+          <span>🛡️ 後線高度管制新藥（CSMUH 限感染科醫師開立）</span>
+          <span>${state.role === "id" ? "已解鎖" : "🔒 一般醫師鎖定中"} · ${idFiltered.length} 項</span>
+        </div>
+        <div class="drug-grid">${idFiltered.map(n => buildDrugCard(n, "idOnly")).join("")}</div>
+      </div>
+    `;
+  }
+
+  // 3. Not Recommended (Nudging / Soft Stop)
+  if (notRecFiltered.length > 0) {
+    html += `
+      <div class="tier-section">
+        <div class="tier-header notrec">
+          <span>🔴 不建議使用（PK/PD 不適或過度廣效 — 選用須填覆寫理由並觸發審查）</span>
+          <span>${notRecFiltered.length} 項</span>
+        </div>
+        <div class="drug-grid">${notRecFiltered.map(item => buildDrugCard(item.name, "notRec", item.reason)).join("")}</div>
+      </div>
+    `;
+  }
+
+  document.getElementById("drugListContainer").innerHTML = html;
+}
+
+function renderCart() {
+  document.getElementById("cartCount").textContent = state.cart.length;
+  document.getElementById("submitOrderBtn").disabled = state.cart.length === 0;
+  const wrap = document.getElementById("cartChips");
+  if (state.cart.length === 0) {
+    wrap.innerHTML = `<span style="font-size:12.5px; color:#94a3b8;">尚未選擇藥品，請點擊上方藥品卡片...</span>`;
+    return;
+  }
+  wrap.innerHTML = state.cart.map(c => `
+    <span class="cart-chip ${c.override ? "override" : ""}">
+      ${c.override ? "⚠️ " : "🟢 "}${c.name}
+      <button title="移除" onclick="removeFromCart('${c.name}')">×</button>
+    </span>
+  `).join("");
+}
+
+function render() {
+  document.getElementById("aspirationToggleWrap").style.display =
+    (state.purpose === "therapeutic" && state.pathogen === "bacteria" && state.bacSite === "pneumonia" && state.tier === "community")
+    ? "flex" : "none";
+  // Highlight active site buttons
+  BAC_SITES.forEach(s => {
+    const b = document.getElementById("bac_" + s.id);
+    if (b) b.classList.toggle("active", state.bacSite === s.id);
+  });
+  FUN_SITES.forEach(s => {
+    const b = document.getElementById("fun_" + s.id);
+    if (b) b.classList.toggle("active", state.funSite === s.id);
+  });
+  renderBanner();
+  renderDrugs();
+  renderCart();
+}
+
+// Init
+initStaticControls();
+render();
+</script>
+</body>
+</html>
