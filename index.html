@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>適應症導向抗生素處方系統 (IBP) v3 — 臨床閉環原型</title>
+<title>適應症導向抗生素處方系統 (IBP) v5 — HIS 整合原型</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -77,7 +77,7 @@
     box-shadow: 0 1px 4px rgba(15,23,42,0.05);
   }
   .header-inner {
-    max-width: 1420px;
+    max-width: 1440px;
     margin: 0 auto;
     padding: 11px 18px;
     display: flex;
@@ -122,41 +122,16 @@
   }
   .inbox-badge.zero { background: #94a3b8; }
 
-  .presets-bar {
-    background: #eff6ff;
-    border-bottom: 1px solid #bfdbfe;
-    padding: 8px 18px;
-  }
-  .presets-inner {
-    max-width: 1420px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    flex-wrap: wrap;
-  }
-  .presets-label { font-size: 12px; font-weight: 700; color: var(--primary); margin-right: 4px; }
-  .preset-btn {
-    border: 1px solid #93c5fd; background: #fff; color: #1e40af;
-    font-size: 12px; font-weight: 600; padding: 4px 10px;
-    border-radius: 999px; cursor: pointer; transition: all 0.15s;
-  }
-  .preset-btn:hover { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
-  .preset-btn.danger-preset { border-color: #fca5a5; color: #b91c1c; background: #fef2f2; }
-  .preset-btn.danger-preset:hover { background: #b91c1c; color: #fff; border-color: #b91c1c; }
-  .preset-btn.purple-preset { border-color: var(--purple-border); color: var(--purple); background: var(--purple-bg); }
-  .preset-btn.purple-preset:hover { background: var(--purple); color: #fff; border-color: var(--purple); }
-
   .container {
-    max-width: 1420px;
+    max-width: 1440px;
     margin: 16px auto;
     padding: 0 18px;
     display: grid;
-    grid-template-columns: 430px 1fr;
+    grid-template-columns: 465px 1fr;
     gap: 18px;
     align-items: start;
   }
-  @media (max-width: 1060px) { .container { grid-template-columns: 1fr; } }
+  @media (max-width: 1080px) { .container { grid-template-columns: 1fr; } }
 
   .card {
     background: var(--surface);
@@ -180,31 +155,255 @@
     background: var(--primary); color: #fff;
     font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
   }
+  .auto-tag {
+    background: #dbeafe;
+    color: #1e40af;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .src-tag {
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
   .card-body { padding: 13px 15px; }
 
-  .patient-meta {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 7px;
-    font-size: 12.5px;
-    margin-bottom: 10px;
-  }
-  .lab-box {
-    background: var(--surface-2);
+  .sub-section {
     border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 11px;
+    background: var(--surface-2);
+    margin-bottom: 11px;
+  }
+  .sub-section:last-child { margin-bottom: 0; }
+  .sub-section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+
+  /* Demographics & Clinical Scores */
+  .demo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .score-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .mini-field {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 8px;
+  }
+  .mini-field.warn {
+    background: var(--red-bg);
+    border-color: var(--red-border);
+  }
+  .mini-field .k {
+    font-size: 10.5px;
+    color: var(--text-light);
+    font-weight: 600;
+    display: block;
+  }
+  .mini-field.warn .k { color: #991b1b; }
+  .mini-input-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+  }
+  .mini-input {
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    padding: 3px 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    background: #fff;
+  }
+  .mini-select {
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    padding: 3px 4px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text);
+    background: #fff;
+    margin-top: 0;
+  }
+  .mini-unit {
+    font-size: 11px;
+    color: var(--text-light);
+    white-space: nowrap;
+  }
+
+  /* Vitals & Vasopressors */
+  .vitals-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .vital-chip {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 11.5px;
+  }
+  .vital-chip span { display: block; font-size: 10px; color: var(--text-light); }
+  .vital-chip strong { font-size: 12.5px; color: var(--text); }
+
+  .vaso-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .vaso-table th {
+    background: #eef2f7;
+    color: var(--text-muted);
+    font-weight: 700;
+    text-align: left;
+    padding: 5px 6px;
+    font-size: 10.5px;
+    border-bottom: 1px solid var(--border);
+  }
+  .vaso-table td {
+    padding: 5px 6px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+  }
+  .vaso-table tr:last-child td { border-bottom: none; }
+  .vaso-table tr.vaso-active { background: #fef2f2; }
+  .vaso-name { font-weight: 700; color: var(--text); line-height: 1.2; }
+  .vaso-conc { font-size: 10px; color: var(--text-light); }
+  .vaso-ml-input {
+    width: 58px;
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    padding: 2px 5px;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: right;
+  }
+  .vaso-calc {
+    font-weight: 700;
+    color: var(--primary);
+    line-height: 1.25;
+  }
+  .vaso-table tr.vaso-active .vaso-calc { color: var(--red); }
+  .vaso-sub { font-size: 10px; color: var(--text-light); font-weight: 500; }
+
+  /* Renal & Dialysis */
+  .renal-calc-row {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 7px;
+    margin-bottom: 8px;
+  }
+  .crcl-display {
+    background: #fff;
+    border: 1.5px solid var(--green-border);
     border-radius: 7px;
     padding: 6px 9px;
   }
-  .lab-box .k { color: var(--text-light); font-size: 11px; }
-  .lab-box .v { font-weight: 700; font-size: 12.5px; }
-  .lab-box.warn { background: var(--red-bg); border-color: var(--red-border); }
-  .lab-box.warn .v { color: var(--red); }
+  .crcl-display.warn { background: var(--red-bg); border-color: var(--red-border); }
+  .crcl-display .k { font-size: 10.5px; color: var(--text-light); font-weight: 600; }
+  .crcl-display .v { font-size: 14px; font-weight: 800; color: var(--green); }
+  .crcl-display.warn .v { color: var(--red); }
 
-  .renal-group { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  .dialysis-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #fff;
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    padding: 7px 9px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .dialysis-toggle.active {
+    background: #eff6ff;
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .dialysis-panel {
+    margin-top: 8px;
+    background: #fff;
+    border: 1px solid #93c5fd;
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .crrt-flow-box {
+    margin-top: 8px;
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    border-radius: 7px;
+    padding: 7px 9px;
+    font-size: 11.5px;
+  }
+
+  /* Auto-fetched Safety Grid */
+  .auto-safety-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .auto-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .auto-row.flagged {
+    background: var(--red-bg);
+    border-color: var(--red-border);
+  }
+  .auto-row-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .auto-row-label { font-weight: 700; color: var(--text); }
+  .auto-row.flagged .auto-row-label { color: var(--red); }
+
   .pill-btn {
     border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted);
-    font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 7px; cursor: pointer;
-    transition: all 0.14s;
+    font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+    transition: all 0.13s;
   }
   .pill-btn:hover { border-color: var(--primary); color: var(--primary); }
   .pill-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
@@ -235,7 +434,7 @@
   .site-tree {
     border: 1px solid var(--border-strong); border-radius: 9px;
     overflow: hidden; background: var(--surface);
-    max-height: 340px; overflow-y: auto;
+    max-height: 320px; overflow-y: auto;
   }
   .cat-group + .cat-group { border-top: 1px solid var(--border); }
   .cat-header {
@@ -282,11 +481,8 @@
     margin-top: 8px; background: var(--surface-2); border: 1px dashed var(--border-strong);
     border-radius: 8px; padding: 8px 10px; font-size: 12px;
   }
-  .secondary-site-box select {
-    margin-top: 5px; padding: 6px 8px; font-size: 12px;
-  }
+  .secondary-site-box select { margin-top: 5px; padding: 6px 8px; font-size: 12px; }
 
-  /* Culture Panel */
   .culture-box {
     background: #f8fafc; border: 1.5px solid var(--border-strong);
     border-radius: 9px; padding: 9px; margin-top: 8px; font-size: 12px;
@@ -320,10 +516,13 @@
 
   .check-list { display: grid; grid-template-columns: 1fr; gap: 4px; }
   .check-item {
-    display: flex; align-items: flex-start; gap: 7px; font-size: 12px;
-    color: var(--text); cursor: pointer; padding: 4px 6px; border-radius: 6px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 6px;
+    font-size: 11.5px; color: var(--text); cursor: pointer;
+    padding: 5px 7px; border-radius: 6px; background: #fff; border: 1px solid var(--border);
   }
-  .check-item:hover { background: var(--surface-2); }
+  .check-item:hover { border-color: var(--primary); }
+  .check-item.checked-risk { background: #eff6ff; border-color: #93c5fd; }
+  .check-item-left { display: flex; align-items: flex-start; gap: 6px; }
   .check-item input { margin-top: 2px; accent-color: var(--primary); cursor: pointer; }
 
   .nhi-box {
@@ -332,32 +531,16 @@
     border-radius: 9px;
     padding: 10px 11px;
   }
-  .nhi-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 6px;
-    margin-top: 6px;
-  }
+  .nhi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 6px; }
   .nhi-opt {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    background: #fff;
-    border: 1px solid var(--border-strong);
-    border-radius: 7px;
-    padding: 6px 8px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
+    display: flex; align-items: center; gap: 6px; background: #fff;
+    border: 1px solid var(--border-strong); border-radius: 7px; padding: 6px 8px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
   }
-  .nhi-opt.active {
-    border-color: var(--teal);
-    background: #ccfbf1;
-    color: #115e59;
-  }
+  .nhi-opt.active { border-color: var(--teal); background: #ccfbf1; color: #115e59; }
   .nhi-opt input { accent-color: var(--teal); cursor: pointer; }
 
-  /* Right Panel: Gatekeeper Card */
+  /* Right Panel: Gatekeeper */
   .gate-card {
     background: var(--surface);
     border: 2px solid #93c5fd;
@@ -365,10 +548,7 @@
     padding: 22px 24px;
     box-shadow: var(--shadow);
   }
-  .gate-title {
-    font-size: 18px; font-weight: 800; color: var(--primary);
-    display: flex; align-items: center; gap: 9px; margin-bottom: 6px;
-  }
+  .gate-title { font-size: 18px; font-weight: 800; color: var(--primary); margin-bottom: 6px; }
   .gate-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 16px; }
   .checklist-summary {
     display: grid;
@@ -377,58 +557,36 @@
     margin-bottom: 18px;
   }
   .chk-tile {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 10px 12px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 9px; padding: 10px 12px;
   }
   .chk-tile.ok { border-left: 4px solid var(--green); }
   .chk-tile.warn { border-left: 4px solid var(--amber); background: var(--amber-bg); }
   .chk-tile.err { border-left: 4px solid var(--red); background: var(--red-bg); }
   .chk-tile .lbl { font-size: 11px; font-weight: 700; color: var(--text-light); }
-  .chk-tile .val { font-size: 13px; font-weight: 700; color: var(--text); margin-top: 2px; }
+  .chk-tile .val { font-size: 12.5px; font-weight: 700; color: var(--text); margin-top: 2px; line-height: 1.4; }
   .generate-btn {
-    width: 100%;
-    padding: 14px 20px;
-    font-size: 15.5px;
-    font-weight: 800;
-    border: none;
-    border-radius: 10px;
+    width: 100%; padding: 14px 20px; font-size: 15.5px; font-weight: 800;
+    border: none; border-radius: 10px;
     background: linear-gradient(135deg, #0f4c81 0%, #0284c7 100%);
-    color: #fff;
-    cursor: pointer;
+    color: #fff; cursor: pointer;
     box-shadow: 0 4px 14px rgba(2, 132, 199, 0.3);
     transition: transform 0.12s, box-shadow 0.12s;
   }
-  .generate-btn:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(2, 132, 199, 0.38);
-  }
-  .generate-btn:disabled {
-    background: #94a3b8;
-    box-shadow: none;
-    cursor: not-allowed;
-  }
+  .generate-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(2,132,199,0.38); }
+  .generate-btn:disabled { background: #94a3b8; box-shadow: none; cursor: not-allowed; }
 
   .context-banner {
     background: linear-gradient(135deg, #0f4c81 0%, #1e3a8a 100%);
-    color: #fff;
-    border-radius: var(--radius);
-    padding: 13px 17px;
-    margin-bottom: 12px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
+    color: #fff; border-radius: var(--radius); padding: 13px 17px; margin-bottom: 12px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
     box-shadow: var(--shadow);
   }
   .context-banner h2 { font-size: 15.5px; font-weight: 700; }
   .context-banner p { font-size: 12px; opacity: 0.92; margin-top: 2px; }
   .context-badges { display: flex; flex-wrap: wrap; gap: 6px; }
   .c-badge {
-    background: rgba(255,255,255,0.16);
-    border: 1px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
     padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
   }
 
@@ -499,8 +657,7 @@
 
   .rank-pill {
     display: inline-flex; align-items: center; gap: 4px;
-    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
-    margin-top: 5px;
+    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; margin-top: 5px;
   }
   .rank-pill.up { background: #dbeafe; color: #1e40af; }
   .rank-pill.down { background: #fef3c7; color: #92400e; }
@@ -531,7 +688,7 @@
     border-top: 2px solid #38bdf8;
   }
   .cart-inner {
-    max-width: 1420px; margin: 0 auto; padding: 11px 18px;
+    max-width: 1440px; margin: 0 auto; padding: 11px 18px;
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
   }
   .cart-chips { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; flex: 1; }
@@ -567,33 +724,22 @@
   .btn-danger { background: var(--red); color: #fff; }
   .btn-danger:hover { background: #991b1b; }
 
-  /* Consult Workflow Tracker */
   .consult-item-card {
-    border: 1.5px solid var(--border-strong);
-    border-radius: 10px;
-    padding: 13px 15px;
-    margin-bottom: 12px;
-    background: var(--surface-2);
+    border: 1.5px solid var(--border-strong); border-radius: 10px;
+    padding: 13px 15px; margin-bottom: 12px; background: var(--surface-2);
   }
   .consult-item-card.approved { border-color: var(--green); background: var(--green-bg); }
   .consult-item-card.rejected { border-color: var(--red); background: var(--red-bg); }
-  .flow-steps {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-    margin: 10px 0;
-  }
+  .flow-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
   @media (max-width: 600px) { .flow-steps { grid-template-columns: repeat(2, 1fr); } }
   .flow-step {
     font-size: 11px; font-weight: 700; text-align: center;
-    padding: 6px 5px; border-radius: 6px;
-    background: #e2e8f0; color: #475569;
+    padding: 6px 5px; border-radius: 6px; background: #e2e8f0; color: #475569;
   }
   .flow-step.done { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
   .flow-step.pending { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
   .flow-step.fail { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
 
-  /* Modal */
   .modal-backdrop {
     position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58);
     display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;
@@ -626,13 +772,69 @@
     font-size: 12px; white-space: pre-wrap;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.55;
   }
+
+  .same-class-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
+    margin-top: 5px;
+  }
+  .same-class-pill.block {
+    background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;
+  }
+  .same-class-pill.special {
+    background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;
+  }
+  .drug-card.same-class-blocked {
+    border-style: dashed;
+    border-color: #fca5a5;
+    background: #fff8f8;
+  }
+  .drug-card.same-class-special {
+    border-color: #fbbf24;
+    background: #fffdf5;
+  }
+  .cart-chip.special-combo {
+    border-color: #fbbf24;
+    background: #451a03;
+    color: #fef3c7;
+  }
+  .special-exc-box {
+    background: #fffbeb;
+    border: 1.5px solid #f59e0b;
+    border-radius: 9px;
+    padding: 11px 13px;
+    margin: 10px 0;
+  }
+  .special-exc-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #92400e;
+    margin-bottom: 4px;
+  }
+  .special-exc-desc {
+    font-size: 12.5px;
+    color: #78350f;
+    line-height: 1.48;
+  }
+  .modal-head.amber {
+    background: var(--amber-bg);
+    color: var(--amber);
+  }
+  .btn-amber {
+    background: #d97706;
+    color: #fff;
+  }
+  .btn-amber:hover {
+    background: #b45309;
+  }
+
 </style>
 </head>
 <body>
 
 <div class="demo-banner">
-  <span class="tag">PROTOTYPE v3</span>
-  <span>適應症導向抗生素處方系統 (IBP) 閉環原型 — 先完成適應症再產生處方｜含嚴重度排序、用藥安全體質、健保適應症自動帶入、感染科一鍵核准備藥閉環</span>
+  <span class="tag">PROTOTYPE v5</span>
+  <span>適應症導向抗生素處方系統 (IBP) 互動展示原型 — 僅供院內流程討論與評估，非正式醫療醫囑系統</span>
 </div>
 
 <header>
@@ -640,8 +842,8 @@
     <div class="brand">
       <div class="brand-icon">IBP</div>
       <div>
-        <h1>適應症導向抗生素處方輔助系統 v3</h1>
-        <p>風險因子推估 × 嚴重度排序 × 安全體質防呆 × 感染科照會備藥閉環</p>
+        <h1>適應症導向抗生素處方系統</h1>
+        <p>Indication-Based Prescribing · HIS 整合原型</p>
       </div>
     </div>
     <div class="header-actions">
@@ -653,96 +855,238 @@
   </div>
 </header>
 
-<div class="presets-bar">
-  <div class="presets-inner">
-    <span class="presets-label">快速模擬情境：</span>
-    <button class="preset-btn" onclick="applyPreset('cap_severe')">1. 重症 CAP (CURB-65 ≥ 3)</button>
-    <button class="preset-btn" onclick="applyPreset('hap_sofa')">2. 院內肺炎重症 (SOFA ≥ 6)</button>
-    <button class="preset-btn" onclick="applyPreset('dual_site')">3. 雙重感染 (肺炎+UTI 僅有尿液培養)</button>
-    <button class="preset-btn danger-preset" onclick="applyPreset('mismatch')">4. ⚠️ 培養完全不符攔截</button>
-    <button class="preset-btn" onclick="applyPreset('scrub')">5. 恙蟲病 (Doxy/Mino)</button>
-    <button class="preset-btn purple-preset" onclick="applyPreset('cre_consult')">6. CRE 照會感染科核准閉環</button>
-    <button class="preset-btn" onclick="applyPreset('pregnant_uti')">7. 懷孕安全體質防呆</button>
-    <button class="preset-btn" onclick="applyPreset('proph_post')">8. 手術預防性 (術後 ≤48hr)</button>
-  </div>
-</div>
-
 <main class="container">
   <!-- LEFT PANEL -->
   <aside>
-    <!-- Patient Labs & Safety Modifiers -->
+    <!-- CARD 1: HIS Auto-Fetched Patient Dashboard -->
     <div class="card">
       <div class="card-header">
-        <div class="card-title">病人檢驗自動帶入與用藥安全體質</div>
-        <span style="font-size:11px; color:var(--text-light);">影響劑量與排序</span>
+        <div class="card-title">病人臨床資料（HIS 自動帶入）</div>
+        <span class="auto-tag">⚡ 自動擷取・可核對微調</span>
       </div>
       <div class="card-body">
-        <div class="patient-meta">
-          <div class="lab-box" id="renalLabBox">
-            <div class="k">腎功能 (Cr / eGFR)</div>
-            <div class="v" id="renalLabVal">Cr 0.79 · GFR 75</div>
-          </div>
-          <div class="lab-box" id="liverLabBox">
-            <div class="k">肝功能 (AST / ALT / Bil-T)</div>
-            <div class="v" id="liverLabVal">19 / 17 / 0.8</div>
-          </div>
-          <div class="lab-box" id="coagLabBox">
-            <div class="k">凝血功能 (PT / INR)</div>
-            <div class="v" id="coagLabVal">INR 1.02 (正常)</div>
-          </div>
-          <div class="lab-box">
-            <div class="k">生命徵象 / 體重</div>
-            <div class="v">38.4°C · 65 kg</div>
-          </div>
-        </div>
 
-        <div class="section-block">
-          <div class="field-label">腎功能 / 透析狀態（HIS 自動連動）：</div>
-          <div class="renal-group" id="renalBtns">
-            <button class="pill-btn active" data-renal="normal" onclick="setRenal('normal')">正常 (GFR 75)</button>
-            <button class="pill-btn" data-renal="ckd" onclick="setRenal('ckd')">CKD (GFR 25)</button>
-            <button class="pill-btn" data-renal="hd" onclick="setRenal('hd')">HD</button>
-            <button class="pill-btn" data-renal="cvvhd" onclick="setRenal('cvvhd')">CVVHD</button>
-            <button class="pill-btn" data-renal="capd" onclick="setRenal('capd')">CAPD</button>
+        <!-- 1A. Demographics & Clinical Severity Scores -->
+        <div class="sub-section">
+          <div class="sub-section-title">
+            <span>基本資料與重要臨床評分</span>
+            <span class="src-tag">HIS 病歷 / ICU 系統</span>
           </div>
-        </div>
-
-        <div class="section-block">
-          <div class="field-label">其他自動檢驗異常模擬（影響排序）：</div>
-          <div class="renal-group">
-            <button class="pill-btn" id="btnLiverAbn" onclick="toggleSafety('liverAbn')">肝功能異常 / 黃疸</button>
-            <button class="pill-btn" id="btnCoagAbn" onclick="toggleSafety('coagAbn')">PT/INR 延長</button>
-            <button class="pill-btn" id="btnNephroRisk" onclick="toggleSafety('nephroRisk')">併用高腎毒藥物</button>
-          </div>
-        </div>
-
-        <div class="section-block">
-          <div class="field-label">用藥安全體質（手動勾選 — 連動排序與防呆）：</div>
-          <div style="margin-bottom:6px;">
-            <span style="font-size:11.5px; color:var(--text-light); font-weight:600;">Beta-lactam 過敏史：</span>
-            <div class="renal-group" style="margin-top:4px;">
-              <button class="pill-btn active" id="blNone" onclick="setBlAllergy('none')">無</button>
-              <button class="pill-btn" id="blMild" onclick="setBlAllergy('mild')">非嚴重皮疹</button>
-              <button class="pill-btn" id="blSevere" onclick="setBlAllergy('severe')">嚴重過敏 (休克/SCAR)</button>
+          <div class="demo-grid">
+            <div class="mini-field">
+              <span class="k">年齡</span>
+              <div class="mini-input-row">
+                <input type="number" class="mini-input" id="ptAge" value="68" min="18" max="110" oninput="onPatientParamChange()">
+                <span class="mini-unit">歲</span>
+              </div>
+            </div>
+            <div class="mini-field">
+              <span class="k">性別</span>
+              <div class="mini-input-row">
+                <select class="mini-select" id="ptSex" onchange="onPatientParamChange()">
+                  <option value="M" selected>男 (M)</option>
+                  <option value="F">女 (F)</option>
+                </select>
+              </div>
+            </div>
+            <div class="mini-field">
+              <span class="k">體重（算 CrCl/升壓劑）</span>
+              <div class="mini-input-row">
+                <input type="number" class="mini-input" id="ptWeight" value="65" min="30" max="200" step="0.5" oninput="onPatientParamChange()">
+                <span class="mini-unit">kg</span>
+              </div>
             </div>
           </div>
-          <div class="renal-group">
-            <button class="pill-btn" id="btnPregnant" onclick="toggleSafety('pregnant')">🤰 懷孕 / 哺乳</button>
-            <button class="pill-btn" id="btnSeizure" onclick="toggleSafety('seizure')">⚡ 癲癇病史</button>
-            <button class="pill-btn" id="btnQt" onclick="toggleSafety('qt')">💓 QT 間期延長</button>
+
+          <div class="score-grid">
+            <div class="mini-field" id="sofaBox">
+              <span class="k">SOFA Score</span>
+              <div class="mini-input-row">
+                <input type="number" class="mini-input" id="ptSofa" value="3" min="0" max="24" oninput="onScoreChange()">
+                <span class="mini-unit">分</span>
+              </div>
+            </div>
+            <div class="mini-field" id="apacheBox">
+              <span class="k">APACHE II</span>
+              <div class="mini-input-row">
+                <input type="number" class="mini-input" id="ptApache" value="12" min="0" max="71" oninput="onScoreChange()">
+                <span class="mini-unit">分</span>
+              </div>
+            </div>
+            <div class="mini-field">
+              <span class="k">CCI (共病指數)</span>
+              <div class="mini-input-row">
+                <input type="number" class="mini-input" id="ptCci" value="4" min="0" max="30" oninput="onScoreChange()">
+                <span class="mini-unit">分</span>
+              </div>
+            </div>
           </div>
         </div>
+
+        <!-- 1B. Vitals & Vasopressor / Inotrope Infusion Rates -->
+        <div class="sub-section">
+          <div class="sub-section-title">
+            <span>生命徵象與升壓／強心劑流速</span>
+            <span class="src-tag">護理紀錄 / 輸液幫浦</span>
+          </div>
+          <div class="vitals-strip">
+            <div class="vital-chip"><span>體溫 BT</span><strong>38.4 °C</strong></div>
+            <div class="vital-chip"><span>心率 HR</span><strong>102 bpm</strong></div>
+            <div class="vital-chip"><span>血壓 BP (MAP)</span><strong>104/62 (76)</strong></div>
+          </div>
+
+          <table class="vaso-table">
+            <thead>
+              <tr>
+                <th>升壓／強心劑（標準濃度）</th>
+                <th style="width:74px;">流速 mL/hr</th>
+                <th>依體重換算劑量</th>
+              </tr>
+            </thead>
+            <tbody id="vasoTableBody"></tbody>
+          </table>
+          <div id="vasoStatusHint" style="margin-top:6px; font-size:11px; color:var(--text-light);"></div>
+        </div>
+
+        <!-- 1C. Renal Function (Auto CrCl) & Dialysis / CRRT Effluent Flow -->
+        <div class="sub-section">
+          <div class="sub-section-title">
+            <span>腎功能與透析狀態</span>
+            <span class="src-tag">檢驗系統 / 透析護理紀錄</span>
+          </div>
+
+          <div class="renal-calc-row" id="nonDialysisRow">
+            <div class="mini-field">
+              <span class="k">Serum Cr (自動帶入)</span>
+              <div class="mini-input-row">
+                <input type="number" class="mini-input" id="ptCr" value="0.79" min="0.2" max="20" step="0.05" oninput="onPatientParamChange()">
+                <span class="mini-unit">mg/dL</span>
+              </div>
+            </div>
+            <div class="crcl-display" id="crclBox">
+              <div class="k">自動計算 CrCl (Cockcroft-Gault)</div>
+              <div class="v" id="crclVal">-- mL/min</div>
+            </div>
+          </div>
+
+          <label class="dialysis-toggle" id="dialysisToggleLabel">
+            <span>確認目前是否正在洗腎（透析）</span>
+            <input type="checkbox" id="isDialysisCheck" onchange="toggleDialysis(this.checked)" style="accent-color:var(--primary); transform:scale(1.15); cursor:pointer;">
+          </label>
+
+          <div class="dialysis-panel" id="dialysisPanel" style="display:none;">
+            <div style="font-size:11.5px; font-weight:700; color:var(--primary); margin-bottom:6px; display:flex; justify-content:space-between;">
+              <span>自動擷取護理紀錄透析模式：</span>
+              <span class="src-tag">透析護理紀錄</span>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="pill-btn active" id="dialIhd" onclick="setDialysisMode('hd')">iHD（間歇性血液透析）</button>
+              <button class="pill-btn" id="dialCrrt" onclick="setDialysisMode('cvvhd')">CRRT（CVVHDF/CVVHD）</button>
+              <button class="pill-btn" id="dialCapd" onclick="setDialysisMode('capd')">CAPD（腹膜透析）</button>
+            </div>
+            <div class="crrt-flow-box" id="crrtFlowBox" style="display:none;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="font-weight:700; color:#0369a1;">CRRT 總廢液流速 (Effluent)：</span>
+                <div style="display:flex; align-items:center; gap:5px;">
+                  <input type="number" class="mini-input" id="crrtFlowInput" value="1500" min="500" max="6000" step="100" style="width:76px; text-align:right;" oninput="onCrrtFlowChange()">
+                  <span class="mini-unit">mL/hr</span>
+                </div>
+              </div>
+              <div id="crrtFlowCalc" style="margin-top:4px; font-weight:700; color:#0f4c81;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1D. Auto-Fetched Safety Constitution & Labs -->
+        <div class="sub-section">
+          <div class="sub-section-title">
+            <span>用藥安全體質與檢驗異常</span>
+            <span class="src-tag">HIS 自動帶入（可核對調整）</span>
+          </div>
+          <div class="auto-safety-grid">
+            <div class="auto-row" id="rowBlAllergy">
+              <div class="auto-row-left">
+                <span class="auto-row-label">Beta-lactam 過敏史</span>
+                <span class="src-tag">過敏檔</span>
+              </div>
+              <div style="display:flex; gap:4px;">
+                <button class="pill-btn active" id="blNone" onclick="setBlAllergy('none')">無</button>
+                <button class="pill-btn" id="blMild" onclick="setBlAllergy('mild')">非嚴重皮疹</button>
+                <button class="pill-btn" id="blSevere" onclick="setBlAllergy('severe')">嚴重(休克/SCAR)</button>
+              </div>
+            </div>
+
+            <div class="auto-row" id="rowPregnant">
+              <div class="auto-row-left">
+                <span class="auto-row-label">🤰 懷孕 / 哺乳</span>
+                <span class="src-tag">病歷 / β-hCG</span>
+              </div>
+              <button class="pill-btn" id="btnPregnant" onclick="toggleSafety('pregnant')">無</button>
+            </div>
+
+            <div class="auto-row" id="rowSeizure">
+              <div class="auto-row-left">
+                <span class="auto-row-label">⚡ 癲癇病史</span>
+                <span class="src-tag">ICD / 藥歷</span>
+              </div>
+              <button class="pill-btn" id="btnSeizure" onclick="toggleSafety('seizure')">無</button>
+            </div>
+
+            <div class="auto-row" id="rowQt">
+              <div class="auto-row-left">
+                <span class="auto-row-label">💓 QT 間期延長</span>
+                <span class="src-tag">ECG (QTc)</span>
+              </div>
+              <button class="pill-btn" id="btnQt" onclick="toggleSafety('qt')">正常 (420ms)</button>
+            </div>
+
+            <div class="auto-row" id="rowLiver">
+              <div class="auto-row-left">
+                <span class="auto-row-label">肝功能 / 黃疸</span>
+                <span class="src-tag">檢驗 AST/ALT/Bil</span>
+              </div>
+              <button class="pill-btn" id="btnLiverAbn" onclick="toggleSafety('liverAbn')">正常 (19/17/0.8)</button>
+            </div>
+
+            <div class="auto-row" id="rowCoag">
+              <div class="auto-row-left">
+                <span class="auto-row-label">凝血功能 PT/INR</span>
+                <span class="src-tag">檢驗 INR</span>
+              </div>
+              <button class="pill-btn" id="btnCoagAbn" onclick="toggleSafety('coagAbn')">正常 (1.02)</button>
+            </div>
+
+            <div class="auto-row" id="rowNephro">
+              <div class="auto-row-left">
+                <span class="auto-row-label">併用高腎毒藥物</span>
+                <span class="src-tag">住院醫囑</span>
+              </div>
+              <button class="pill-btn" id="btnNephroRisk" onclick="toggleSafety('nephroRisk')">無</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1E. HIS Auto-Fetched Background & MDRO Risk Factors -->
+        <div class="sub-section">
+          <div class="sub-section-title">
+            <span>病人背景與抗藥風險（HIS 自動抓檔）</span>
+            <span style="font-size:11px; color:var(--primary); cursor:pointer; font-weight:700;" onclick="clearRisks()">重設核對</span>
+          </div>
+          <div class="check-list" id="riskChecklist"></div>
+          <div id="inferredTierNote" style="margin-top:7px; padding:7px 10px; border-radius:7px; background:#eff6ff; border:1px solid #bfdbfe; font-size:11.5px; color:#1e3a8a; font-weight:700;"></div>
+        </div>
+
       </div>
     </div>
 
-    <!-- Step 1-4 Clinical Form -->
+    <!-- CARD 2: Physician Indication Entry -->
     <div class="card">
       <div class="card-header">
-        <div class="card-title"><span class="step-badge">填寫表單</span> 先完成適應症與條件評估</div>
+        <div class="card-title"><span class="step-badge">醫師填寫</span> 選擇本次抗生素使用適應症</div>
         <button class="btn btn-sm btn-light" onclick="resetForm()">重設</button>
       </div>
       <div class="card-body">
-        <!-- Purpose -->
+        <!-- 1. Purpose -->
         <div class="section-block">
           <div class="field-label">1. 使用目的</div>
           <div class="seg-group">
@@ -794,7 +1138,7 @@
             </div>
           </div>
 
-          <!-- Hierarchical Site -->
+          <!-- 4. Hierarchical Site -->
           <div class="section-block">
             <div class="field-label">
               <span id="siteBlockLabel">4. 感染部位（主診斷）</span>
@@ -807,45 +1151,35 @@
               <label for="aspirationCheck" style="cursor:pointer;">懷疑吸入性肺炎 (Aspiration) — 優先涵蓋厭氧菌</label>
             </div>
 
-            <!-- Secondary Site for Dual Infection -->
             <div class="secondary-site-box" id="secondarySiteWrap">
               <div style="font-weight:700; color:var(--text-muted);">➕ 合併第二感染部位（選填，解決雙重感染）：</div>
               <select id="secondarySiteSelect" onchange="setSecondarySite(this.value)"></select>
             </div>
           </div>
 
-          <!-- Severity (Decoupled from MDRO!) -->
+          <!-- 5. Clinical Severity (Auto-linked with SOFA/APACHE II/Vasopressors) -->
           <div class="section-block" id="severityBlock">
             <div class="field-label">
-              <span>5. 臨床嚴重度（與抗藥風險脫鉤 — 決定首選排序）</span>
+              <span>5. 臨床嚴重度（連動 SOFA / APACHE II / 升壓劑）</span>
+              <span id="sevAutoBadge" class="auto-tag">自動評估</span>
             </div>
             <div class="seg-group">
-              <button class="seg-btn active" id="sevMild" onclick="setSeverity('mild')">
+              <button class="seg-btn active" id="sevMild" onclick="setSeverity('mild', true)">
                 一般住院 / 輕中度
                 <small>CURB-65 0–2 · SOFA &lt; 6</small>
               </button>
-              <button class="seg-btn" id="sevSevere" onclick="setSeverity('severe')">
+              <button class="seg-btn" id="sevSevere" onclick="setSeverity('severe', true)">
                 🔥 重症 / 敗血性休克
-                <small>CURB-65 ≥ 3 · SOFA ≥ 6 · 高 APACHE II</small>
+                <small>CURB-65 ≥ 3 · SOFA ≥ 6 · 升壓劑</small>
               </button>
             </div>
           </div>
 
-          <!-- Risk Factors (System infers Tier) -->
-          <div class="section-block" id="riskFactorsBlock">
-            <div class="field-label">
-              <span>6. 病人背景與抗藥風險（系統自動推估層級）</span>
-              <span style="font-size:11px; color:var(--primary); cursor:pointer;" onclick="clearRisks()">清除</span>
-            </div>
-            <div class="check-list" id="riskChecklist"></div>
-            <div id="inferredTierNote" style="margin-top:7px; padding:7px 10px; border-radius:7px; background:#eff6ff; border:1px solid #bfdbfe; font-size:12px; color:#1e3a8a; font-weight:600;"></div>
-          </div>
-
-          <!-- NHI Controlled Antibiotic Indication -->
+          <!-- 6. NHI Controlled Antibiotic Indication -->
           <div class="section-block" id="nhiBlock">
             <div class="nhi-box">
               <div class="field-label" style="margin-bottom:2px; color:#115e59;">
-                <span>7. 健保管制性抗微生物製劑適應症（自動帶入，可微調）</span>
+                <span>6. 健保管制性抗微生物製劑適應症（自動帶入，可微調）</span>
                 <span style="font-size:10.5px; font-weight:600;">申報必填</span>
               </div>
               <div style="font-size:11px; color:#0f766e;" id="nhiAutoReason"></div>
@@ -890,10 +1224,8 @@
 
   <!-- RIGHT PANEL -->
   <section>
-    <!-- Pre-Reveal Gatekeeper View -->
     <div id="gatePanel"></div>
 
-    <!-- Post-Reveal Drug Recommendation View -->
     <div id="resultsPanel" style="display:none;">
       <div class="context-banner" id="contextBanner"></div>
       <div id="validationBlockContainer"></div>
@@ -918,7 +1250,7 @@
       處方車 (<span id="cartCount">0</span>)
     </div>
     <div class="cart-chips" id="cartChips">
-      <span style="font-size:12.5px; color:#94a3b8;">請先完成左側適應症並點擊「產生建議抗生素清單」...</span>
+      <span style="font-size:12.5px; color:#94a3b8;">請先確認左側適應症並點擊「產生建議抗生素清單」...</span>
     </div>
     <div class="cart-actions">
       <button class="btn btn-ghost" onclick="clearCart()">清空</button>
@@ -927,7 +1259,7 @@
   </div>
 </div>
 
-<!-- Culture Mismatch Hard-Block Modal -->
+<!-- Culture Mismatch Modal -->
 <div class="modal-backdrop" id="mismatchModal">
   <div class="modal">
     <div class="modal-head danger">
@@ -944,7 +1276,7 @@
   </div>
 </div>
 
-<!-- Formal ID Consult Confirmation Modal (7 special agents) -->
+<!-- Formal ID Consult Confirmation Modal -->
 <div class="modal-backdrop" id="consultConfirmModal">
   <div class="modal">
     <div class="modal-head purple">
@@ -983,6 +1315,31 @@
     <div class="modal-foot">
       <button class="btn btn-primary" onclick="closeModal('consultInboxModal')">關閉視窗</button>
     </div>
+  </div>
+</div>
+
+
+<!-- Same-Class Conflict / Special Dual-Therapy Modal -->
+<div class="modal-backdrop" id="sameClassModal">
+  <div class="modal">
+    <div class="modal-head danger" id="scModalHead">
+      <strong id="scModalTitle">🚫 同類型抗生素重複開立 — 系統自動阻擋</strong>
+      <button style="border:none;background:none;font-size:18px;cursor:pointer;" onclick="closeModal('sameClassModal')">✕</button>
+    </div>
+    <div class="modal-body" id="scModalBody"></div>
+    <div class="modal-foot" id="scModalFoot"></div>
+  </div>
+</div>
+
+<!-- Double Anaerobic Coverage Soft Warning Modal -->
+<div class="modal-backdrop" id="anaerobeModal">
+  <div class="modal">
+    <div class="modal-head amber">
+      <strong>⚠️ 雙重厭氧菌覆蓋提醒（Double Anaerobic Coverage）</strong>
+      <button style="border:none;background:none;font-size:18px;cursor:pointer;" onclick="closeModal('anaerobeModal')">✕</button>
+    </div>
+    <div class="modal-body" id="anModalBody"></div>
+    <div class="modal-foot" id="anModalFoot"></div>
   </div>
 </div>
 
@@ -1033,19 +1390,17 @@
 </div>
 
 <script>
-// ================= DRUG DATABASE (Cefmetazole REMOVED, Minocycline ADDED) =================
-const CONSULT_REQUIRED_LIST = [
-  "Ceftazidime-avibactam",
-  "Ceftolozane-tazobactam",
-  "Isavuconazole",
-  "Cefiderocol",
-  "Imipenem-relebactam",
-  "Fidaxomicin",
-  "Aztreonam-avibactam"
+// ================= VASOPRESSOR / INOTROPE DEFINITIONS =================
+const VASOPRESSORS = [
+  { id: "norepi", name: "Norepinephrine", brand: "Levophed", concLabel: "8 mg / 250 mL (32 mcg/mL)", concPerMl: 32, unitType: "mcg", isPressor: true },
+  { id: "vaso", name: "Vasopressin", brand: "Pitressin", concLabel: "20 U / 50 mL (0.4 U/mL)", concPerMl: 0.4, unitType: "unit", isPressor: true },
+  { id: "epi", name: "Epinephrine", brand: "Bosmin", concLabel: "4 mg / 250 mL (16 mcg/mL)", concPerMl: 16, unitType: "mcg", isPressor: true },
+  { id: "dopa", name: "Dopamine", brand: "Dopamine", concLabel: "400 mg / 250 mL (1600 mcg/mL)", concPerMl: 1600, unitType: "mcg", isPressor: true },
+  { id: "dobu", name: "Dobutamine", brand: "Dobutamine", concLabel: "250 mg / 250 mL (1000 mcg/mL)", concPerMl: 1000, unitType: "mcg", isPressor: false }
 ];
 
+// ================= DRUG DATABASE =================
 const DRUGS = {
-  // Beta-lactams (blGroup: 'pcn' | 'ceph' | 'carb' | 'mono')
   "Cefazolin": {
     cls: "1st-gen Ceph", blGroup: "ceph",
     pearl: "社區型 MSSA / 鏈球菌與常規手術預防首選；非嚴重 Penicillin 過敏仍常可安全使用；無厭氧菌及 CNS 穿透力。",
@@ -1131,8 +1486,6 @@ const DRUGS = {
     pearl: "廣效覆蓋（涵蓋部分 E. faecalis）；⚠️ 較 Meropenem 易誘發癲癇 (seizure)，CNS/腎衰/癲癇史小心。",
     dose: { normal: "500mg IV Q6H", ckd: "250-500mg IV Q8-12H", hd: "250mg IV Q12H (HD 後)", cvvhd: "500mg IV Q8H", capd: "250mg IV Q12H" }
   },
-
-  // Fluoroquinolones
   "Moxifloxacin": {
     cls: "Resp FQ", pregAvoid: true, qtRisk: true, liverRisk: true,
     pearl: "涵蓋非典型病原與部分厭氧菌；⚠️ 小心 QT prolongation 與肝毒性；尿液濃度低。",
@@ -1153,8 +1506,6 @@ const DRUGS = {
     pearl: "主打 PsA 與革蘭氏陰性菌（UTI/IAI/腸炎）；Advanced 情境通常不建議單用。",
     dose: { normal: "400mg IV Q8-12H (或 PO)", ckd: "400mg IV Q18-24H", hd: "400mg IV Q24H (HD 後)", cvvhd: "400mg IV Q12H", capd: "400mg IV Q24H" }
   },
-
-  // Tetracyclines (Atypical / Zoonotic / CRAB)
   "Doxycycline": {
     cls: "Tetracycline (Atypical)", pregAvoid: true,
     pearl: "非典型感染首選（黴漿菌、披衣菌、恙蟲病、Q 熱、鉤端螺旋體）；CAP 常併 Beta-lactam 使用。",
@@ -1214,7 +1565,7 @@ const DRUGS = {
   },
   "Polymyxin E": {
     cls: "Colistin (IV)", nephroRisk: true,
-    pearl: "尿液活性濃度高，適合 CRE/CRAB 泌尿道感染；⚠️ 腎毒性顯著，需依 GFR 精算 CBA。",
+    pearl: "尿液活性濃度高，適合 CRE/CRAB 泌尿道感染；⚠️ 腎毒性顯著，需依 CrCl 精算 CBA。",
     dose: { normal: "300mg CBA LD → 150mg Q12H", ckd: "300mg LD → 依 CrCl 調降", hd: "300mg LD → 130mg/d + HD 後補", cvvhd: "300mg LD → 220mg Q12H", capd: "依標準腎衰公式" }
   },
   "Inhaled Polymyxin E": {
@@ -1222,8 +1573,6 @@ const DRUGS = {
     pearl: "僅限重症肺炎 (HAP/VAP) 懷疑 CRAB / MDR-PsA 時併用全身性抗生素。",
     dose: { normal: "2 MU (60-66.8mg CBA) INH Q8-12H", ckd: "同正常 (局部吸入)", hd: "同正常 (局部吸入)", cvvhd: "同正常 (局部吸入)", capd: "同正常 (局部吸入)" }
   },
-
-  // Anti-MRSA / GPC
   "Vancomycin": {
     cls: "Glycopeptide", nephroRisk: true,
     pearl: "MRSA 首選（CDI 須改用口服 125mg Q6H，IV 無效）；⚠️ 腎功能不好或高腎毒風險建議改考量 Teicoplanin/Daptomycin，IV 須抽 Trough/AUC。",
@@ -1249,8 +1598,6 @@ const DRUGS = {
     pearl: "Beta-lactam 嚴重過敏手術預防替代，或壞死性筋膜炎 / STSS 抑制外毒素併用。",
     dose: { normal: "600-900mg IV Q8H", ckd: "600-900mg Q8H (免調)", hd: "600-900mg Q8H", cvvhd: "600-900mg Q8H", capd: "600-900mg Q8H" }
   },
-
-  // 7 Formal ID-Consult Restricted Novel Agents
   "Ceftazidime-avibactam": {
     brand: "Zavicefta / 贊飛得", blGroup: "ceph",
     cls: "高度管制新藥 · 需照會 ID", consultRequired: true,
@@ -1273,7 +1620,7 @@ const DRUGS = {
     brand: "Recarbrio", blGroup: "carb", seizureRisk: true,
     cls: "高度管制新藥 · 需照會 ID", consultRequired: true,
     pearl: "Imipenem-cilastatin-relebactam：主打 KPC-CRE 與 DTR-PsA；⚠️ 癲癇史小心。",
-    dose: { normal: "CrCl≥90: 1.25g Q6H；GFR 60-89: 1g Q6H", ckd: "0.5g IV Q6H (CrCl 15-29)", hd: "0.5g IV Q6H (HD 後)", cvvhd: "依 CRRT 評估調整", capd: "資料不足，需 ID 評估" }
+    dose: { normal: "CrCl≥90: 1.25g Q6H；CrCl 60-89: 1g Q6H", ckd: "0.5g IV Q6H (CrCl 15-29)", hd: "0.5g IV Q6H (HD 後)", cvvhd: "依 CRRT 評估調整", capd: "資料不足，需 ID 評估" }
   },
   "Aztreonam-avibactam": {
     brand: "Emblaveo", blGroup: "mono",
@@ -1281,8 +1628,6 @@ const DRUGS = {
     pearl: "固定 3:1 複方，主打金屬內醯胺酶 (MBL: NDM/IMP/VIM) CRE；單環內醯胺結構，Penicillin 嚴重過敏交叉反應極低；cIAI 須併 Metronidazole。",
     dose: { normal: "LD 2.67g → 2g (1.5/0.5g) IV Q6H (3hr)", ckd: "LD 1.8g → 0.9g Q8H (3hr)", hd: "LD 1.33g → 0.9g Q12H (3hr, HD 後)", cvvhd: "依 CRRT 清除率調整", capd: "依腎衰評估" }
   },
-
-  // Antifungals
   "Anidulafungin": {
     cls: "Echinocandin",
     pearl: "念珠菌血症首選之一；非肝腎酵素代謝、藥物交互作用極少；尿液與 CSF 濃度極低。",
@@ -1344,7 +1689,194 @@ const ADV_NOVEL_BAC = [
   "Aztreonam-avibactam"
 ];
 
-// ================= HIERARCHICAL SITE TREE (Added Cat 10: Atypical / Zoonotic) =================
+// ================= SAME-CLASS DUPLICATE BLOCK & SPECIAL DUAL-THERAPY EXCEPTIONS =================
+const FAMILY_LABELS = {
+  beta_lactam: "Beta-lactam 類（Penicillin / Cephalosporin / Carbapenem / Monobactam）",
+  quinolone: "Quinolone / Fluoroquinolone 類",
+  tetracycline: "Tetracycline / Glycylcycline 類",
+  glycopeptide: "Glycopeptide 類（抗 MRSA）",
+  aminoglycoside: "Aminoglycoside 類",
+  polymyxin: "Polymyxin 類",
+  echinocandin: "Echinocandin 類（抗黴菌）",
+  triazole: "Triazole 類（抗黴菌）",
+  polyene: "Polyene / Amphotericin B 類（抗黴菌）"
+};
+
+const DRUG_FAMILY = {
+  // Beta-lactams (22)
+  "Cefazolin": "beta_lactam",
+  "Oxacillin": "beta_lactam",
+  "Ampicillin": "beta_lactam",
+  "Ampi-Sulb": "beta_lactam",
+  "Amo-Clav": "beta_lactam",
+  "Cefoxitin": "beta_lactam",
+  "Flomoxef": "beta_lactam",
+  "Ceftriaxone": "beta_lactam",
+  "Cefotaxime": "beta_lactam",
+  "Ertapenem": "beta_lactam",
+  "Ceftaroline": "beta_lactam",
+  "Pip-Taz": "beta_lactam",
+  "Cefo-Sulb": "beta_lactam",
+  "Ceftazidime": "beta_lactam",
+  "Cefepime": "beta_lactam",
+  "Meropenem": "beta_lactam",
+  "Imipenem/Cilastatin": "beta_lactam",
+  "Ceftazidime-avibactam": "beta_lactam",
+  "Ceftolozane-tazobactam": "beta_lactam",
+  "Cefiderocol": "beta_lactam",
+  "Imipenem-relebactam": "beta_lactam",
+  "Aztreonam-avibactam": "beta_lactam",
+  // Quinolones (4)
+  "Moxifloxacin": "quinolone",
+  "Nemonoxacin": "quinolone",
+  "Levofloxacin": "quinolone",
+  "Ciprofloxacin": "quinolone",
+  // Tetracyclines / Glycylcyclines (3)
+  "Doxycycline": "tetracycline",
+  "Minocycline": "tetracycline",
+  "Tigecycline": "tetracycline",
+  // Glycopeptides (2)
+  "Vancomycin": "glycopeptide",
+  "Teicoplanin": "glycopeptide",
+  // Aminoglycosides (2)
+  "Amikacin": "aminoglycoside",
+  "Gentamicin": "aminoglycoside",
+  // Polymyxins (3)
+  "Polymyxin B": "polymyxin",
+  "Polymyxin E": "polymyxin",
+  "Inhaled Polymyxin E": "polymyxin",
+  // Echinocandins (3)
+  "Anidulafungin": "echinocandin",
+  "Micafungin": "echinocandin",
+  "Caspofungin": "echinocandin",
+  // Triazoles (4)
+  "Fluconazole": "triazole",
+  "Voriconazole": "triazole",
+  "Isavuconazole": "triazole",
+  "Posaconazole": "triazole",
+  // Polyenes (2)
+  "Liposomal Amphotericin B": "polyene",
+  "Amphotericin B deoxycholate": "polyene"
+};
+
+// Broad-spectrum agents with strong intrinsic anaerobic coverage (for double-anaerobe alert with Metronidazole)
+const INTRINSIC_ANAEROBE_AGENTS = new Set([
+  "Pip-Taz", "Meropenem", "Imipenem/Cilastatin", "Imipenem-relebactam",
+  "Ertapenem", "Ampi-Sulb", "Amo-Clav", "Cefoxitin", "Flomoxef", "Tigecycline"
+]);
+
+// Clinically recognized special same-class dual regimens (unordered pairs)
+const SPECIAL_DUAL_EXCEPTIONS = [
+  {
+    pair: ["Cefazolin", "Ertapenem"],
+    title: "持續性 MSSA 菌血症／心內膜炎 雙 Beta-lactam 挽救療法",
+    detail: "Persistent methicillin-susceptible Staphylococcus aureus (MSSA) bacteremia / endocarditis salvage therapy：利用 Ertapenem (PBP1) 與 Cefazolin (PBP2) 互補結合產生協同殺菌效應，加速血液培養轉陰。"
+  },
+  {
+    pair: ["Oxacillin", "Ertapenem"],
+    title: "持續性 MSSA 菌血症 雙 Beta-lactam 挽救替代",
+    detail: "Persistent MSSA bacteremia salvage therapy：與 Cefazolin + Ertapenem 相同之雙 PBP 協同概念（臨床實證以 Cefazolin + Ertapenem 最多）。"
+  },
+  {
+    pair: ["Ampicillin", "Ceftriaxone"],
+    title: "① Enterococcus faecalis 心內膜炎協同療法 ／ ② 急性細菌性腦膜炎涵蓋 Listeria",
+    detail: "① E. faecalis 感染性心內膜炎標準減腎毒雙 Beta-lactam 處方（Ampicillin 2g Q4H + Ceftriaxone 2g Q12H，取代 Aminoglycoside）；② >50 歲或免疫不全之社區型腦膜炎，併用涵蓋 S. pneumoniae 與 Listeria monocytogenes。"
+  },
+  {
+    pair: ["Ampicillin", "Cefotaxime"],
+    title: "急性細菌性腦膜炎經驗性涵蓋 Listeria（肝膽阻塞替代 Ceftriaxone）",
+    detail: "針對 >50 歲、孕婦或免疫不全之細菌性腦膜炎，Cefotaxime 併 Ampicillin 同時涵蓋常見腦膜炎菌種與 Listeria monocytogenes。"
+  },
+  {
+    pair: ["Ampicillin", "Ceftazidime"],
+    title: "院內／免疫不全腦膜炎（同時涵蓋 P. aeruginosa 與 Listeria）",
+    detail: "神外術後或免疫不全 CNS 感染需同時覆蓋 P. aeruginosa（Ceftazidime）與 Listeria（Ampicillin）；註：若改用 Meropenem 單藥通常即可同時涵蓋兩者。"
+  },
+  {
+    pair: ["Ampicillin", "Cefepime"],
+    title: "院內／免疫不全腦膜炎（同時涵蓋 P. aeruginosa 與 Listeria）",
+    detail: "需同時覆蓋 P. aeruginosa（Cefepime）與 Listeria（Ampicillin）之特殊情境；若改用 Meropenem 單藥可精簡處方。"
+  },
+  {
+    pair: ["Ertapenem", "Meropenem"],
+    title: "KPC-CRE 雙碳青黴烯類挽救療法（Double-Carbapenem Therapy）",
+    detail: "當新型 BL/BLI（如 Ceftazidime-avibactam）抗藥或無法取得時，以 Ertapenem 作為 KPC 酵素的誘餌受質（suicide substrate），保護 Meropenem 維持殺菌活性。"
+  },
+  {
+    pair: ["Ertapenem", "Imipenem/Cilastatin"],
+    title: "KPC-CRE 雙碳青黴烯類挽救療法（Double-Carbapenem Therapy）",
+    detail: "利用 Ertapenem 優先與 KPC 結合消耗酵素，保護 Imipenem 之活性（通常優先選用 Meropenem 組合以降低癲癇風險）。"
+  },
+  {
+    pair: ["Ampi-Sulb", "Meropenem"],
+    title: "CRAB 重症感染之高劑量 Sulbactam 聯合療法",
+    detail: "Carbapenem-resistant Acinetobacter baumannii (CRAB) 合併治療：取 Ampi-Sulb 中高劑量 Sulbactam（對 CRAB PBP1/3 具固有活性）併用 Meropenem。"
+  },
+  {
+    pair: ["Ampi-Sulb", "Cefiderocol"],
+    title: "CRAB 重症感染之高劑量 Sulbactam 併用 Cefiderocol",
+    detail: "針對高菌量或重症 CRAB 感染，結合高劑量 Sulbactam 與 Cefiderocol 之聯合挽救處方。"
+  },
+  {
+    pair: ["Ampi-Sulb", "Cefepime"],
+    title: "CRAB 感染之高劑量 Sulbactam 聯合療法",
+    detail: "針對 CRAB 合併其他院內 GNB 風險時，利用高劑量 Sulbactam 併抗綠膿桿菌頭孢之聯合治療。"
+  },
+  {
+    pair: ["Polymyxin B", "Inhaled Polymyxin E"],
+    title: "重症 CRAB / MDR-PsA 肺炎（全身性＋局部吸入併用）",
+    detail: "靜脈 Polymyxin 肺泡上皮襯液穿透力有限，重症 CRAB / DTR-PsA HAP/VAP 可於全身性 Polymyxin B 基礎上併用吸入性 Colistin 提升肺部局部濃度。"
+  },
+  {
+    pair: ["Polymyxin E", "Inhaled Polymyxin E"],
+    title: "重症 CRAB / MDR-PsA 肺炎（全身性＋局部吸入併用）",
+    detail: "靜脈併吸入性 Colistin 用於重症 CRAB / MDR-PsA 肺炎（腎毒性較高，全身性常優先考量 Polymyxin B）。"
+  },
+  {
+    pair: ["Vancomycin", "Teicoplanin"],
+    title: "口服 Vancomycin（治 CDI）併用靜脈 Teicoplanin（治全身性 MRSA）",
+    detail: "僅限病人同時罹患困難梭菌腸炎（須以口服 Vancomycin 作用於腸腔）與全身性 MRSA 感染（以靜脈 Teicoplanin 治療）；嚴禁兩支靜脈 Glycopeptide 同時施打。"
+  }
+];
+
+function findSpecialDualException(drugA, drugB) {
+  return SPECIAL_DUAL_EXCEPTIONS.find(e =>
+    (e.pair[0] === drugA && e.pair[1] === drugB) ||
+    (e.pair[0] === drugB && e.pair[1] === drugA)
+  ) || null;
+}
+
+function checkSameClassConflict(newDrug) {
+  const fam = DRUG_FAMILY[newDrug];
+  if (!fam) return null;
+  const sameFamItems = state.cart.filter(item => item.name !== newDrug && DRUG_FAMILY[item.name] === fam);
+  if (sameFamItems.length === 0) return null;
+  // Never allow 3+ drugs of the same class even if one pair is an exception
+  const existingNames = sameFamItems.map(i => i.name);
+  const exception = sameFamItems.length === 1 ? findSpecialDualException(sameFamItems[0].name, newDrug) : null;
+  return {
+    existingDrug: existingNames.join(" + "),
+    existingList: existingNames,
+    newDrug,
+    family: fam,
+    familyLabel: FAMILY_LABELS[fam] || fam,
+    exception
+  };
+}
+
+function checkDoubleAnaerobeConflict(newDrug) {
+  if (newDrug === "Metronidazole") {
+    const hit = state.cart.find(c => INTRINSIC_ANAEROBE_AGENTS.has(c.name));
+    if (hit) return { metroDrug: "Metronidazole", broadDrug: hit.name, addingMetro: true };
+  } else if (INTRINSIC_ANAEROBE_AGENTS.has(newDrug)) {
+    const hit = state.cart.find(c => c.name === "Metronidazole");
+    if (hit) return { metroDrug: "Metronidazole", broadDrug: newDrug, addingMetro: false };
+  }
+  return null;
+}
+
+
+// ================= HIERARCHICAL SITE TREE =================
 const BAC_CATEGORIES = [
   {
     id: "resp", num: 1, name: "呼吸道感染", sub: "Respiratory",
@@ -1472,7 +2004,6 @@ function getSiteNameById(siteId) {
   return siteId;
 }
 
-// ================= MOCK CULTURES =================
 const CULTURES = [
   { id: "c_sputum_psa", specimen: "Sputum / BAL", date: "12/27", pathogen: "bacteria", org: "Pseudomonas aeruginosa (MDR)", ast: "S: Ceftolozane-tazobactam, Cefiderocol, Amikacin", sites: ["pneumonia", "lung_abscess", "fn"] },
   { id: "c_sputum_crab", specimen: "BAL", date: "12/28", pathogen: "bacteria", org: "Acinetobacter baumannii (CRAB)", ast: "S: Cefiderocol, Minocycline, Polymyxin B", sites: ["pneumonia", "lung_abscess"] },
@@ -1490,14 +2021,13 @@ const CULTURES = [
   { id: "c_csf_crypto", specimen: "CSF", date: "12/26", pathogen: "fungal", org: "Cryptococcus neoformans (CrAg +)", ast: "誘導：L-AmB + Flucytosine", sites: ["crypto_cns"] }
 ];
 
-// Decoupled Risk Factors (NO septic shock here!)
 const RISK_FACTORS = [
-  { id: "r1", text: "15 天內使用過全身性抗微生物製劑", level: "hospital", nhi: "difficult" },
-  { id: "r2", text: "過去一年內曾住院 / 轉院病人", level: "hospital", nhi: "difficult" },
-  { id: "r3", text: "護理之家 / 安養中心 / 慢性呼吸照顧 (RCC/RCW)", level: "hospital", nhi: "difficult" },
-  { id: "r4", text: "長期類固醇、免疫抑制劑、癌症化放療或脾臟切除", level: "hospital", nhi: "immuno" },
-  { id: "r5", text: "洗腎、多重管路、人工裝置或糖尿病／肝硬化", level: "hospital", nhi: "difficult" },
-  { id: "r6", text: "已知帶原或近期分離高度抗藥菌（CRE / CRAB / DTR-PsA / VRE）", level: "advanced", nhi: "difficult" }
+  { id: "r1", text: "15 天內使用過全身性抗微生物製劑", src: "15日藥歷", level: "hospital" },
+  { id: "r2", text: "過去一年內曾住院 / 轉院病人", src: "住院/轉診檔", level: "hospital" },
+  { id: "r3", text: "護理之家 / 安養中心 / 慢性呼吸照顧 (RCC/RCW)", src: "照護機構檔", level: "hospital" },
+  { id: "r4", text: "長期類固醇、免疫抑制劑、癌症化放療或脾臟切除", src: "醫囑/化療檔", level: "hospital" },
+  { id: "r5", text: "洗腎、多重管路、人工裝置或糖尿病／肝硬化", src: "管路/ICD檔", level: "hospital" },
+  { id: "r6", text: "已知帶原或近期分離高度抗藥菌（CRE / CRAB / DTR-PsA / VRE）", src: "感管/微檢檔", level: "advanced" }
 ];
 
 const NHI_OPTIONS = [
@@ -1509,13 +2039,17 @@ const NHI_OPTIONS = [
 
 // ================= STATE =================
 let state = {
-  revealed: false, // Step-gated reveal!
-  renal: "normal",
+  revealed: false,
+  pt: { age: 68, sex: "M", weight: 65, cr: 0.79, sofa: 3, apache: 12, cci: 4 },
+  vasoMlHr: { norepi: 0, vaso: 0, epi: 0, dopa: 0, dobu: 0 },
+  isDialysis: false,
+  dialysisMode: "hd", // hd | cvvhd | capd
+  crrtFlowMlHr: 1500,
   safety: {
     liverAbn: false,
     coagAbn: false,
     nephroRisk: false,
-    blAllergy: "none", // none | mild | severe
+    blAllergy: "none",
     pregnant: false,
     seizure: false,
     qt: false
@@ -1524,22 +2058,83 @@ let state = {
   pathogen: "bacteria",
   strategy: "empirical",
   bacSite: "pneumonia",
-  secondarySite: "", // optional dual-site (bacteria)
+  secondarySite: "",
   funSite: "candidemia",
   openBacCat: "resp",
   openFunCat: "fun_blood",
   aspiration: false,
-  severity: "mild", // mild | severe
+  severity: "mild",
+  severityManual: false,
   risks: new Set(),
-  nhiManual: null, // null = auto, or Set of manual overrides
+  nhiManual: null,
   selectedCultures: new Set(),
   prophTiming: "pre",
   prophType: "clean",
-  cart: [], // { name, override, overrideReason, consultNote }
-  consultQueue: [], // { id, drug, brand, dose, indSummary, nhiText, note, status: 'pending'|'approved'|'rejected', rejectReason, time }
+  cart: [],
+  consultQueue: [],
   pendingOverride: null,
-  pendingConsultDrug: null
+  pendingConsultDrug: null,
+  pendingAction: null
 };
+
+// ================= CLINICAL CALCULATORS =================
+function calcCrCl() {
+  const { age, sex, weight, cr } = state.pt;
+  const safeCr = Math.max(0.2, Number(cr) || 1.0);
+  const safeW = Math.max(20, Number(weight) || 60);
+  const safeAge = Math.max(18, Number(age) || 60);
+  let crcl = ((140 - safeAge) * safeW) / (72 * safeCr);
+  if (sex === "F") crcl *= 0.85;
+  return Math.round(crcl * 10) / 10;
+}
+
+function getEffectiveRenalKey() {
+  if (state.isDialysis) return state.dialysisMode; // hd | cvvhd | capd
+  const crcl = calcCrCl();
+  if (crcl < 50) return "ckd";
+  return "normal";
+}
+
+function getRenalSummaryText() {
+  if (state.isDialysis) {
+    if (state.dialysisMode === "hd") return "透析中：iHD（護理紀錄帶入）";
+    if (state.dialysisMode === "capd") return "透析中：CAPD（護理紀錄帶入）";
+    const flowPerKg = (state.crrtFlowMlHr / Math.max(20, state.pt.weight)).toFixed(1);
+    return `透析中：CRRT（廢液 ${state.crrtFlowMlHr} mL/hr ≈ ${flowPerKg} mL/kg/hr）`;
+  }
+  const crcl = calcCrCl();
+  return `非洗腎 · Cr ${state.pt.cr} · 自動計算 CrCl ${crcl} mL/min`;
+}
+
+function getActiveVasopressors() {
+  const list = [];
+  const w = Math.max(20, Number(state.pt.weight) || 60);
+  VASOPRESSORS.forEach(v => {
+    const ml = Number(state.vasoMlHr[v.id]) || 0;
+    if (ml > 0) {
+      if (v.unitType === "unit") {
+        const uHr = (ml * v.concPerMl).toFixed(2);
+        const uMin = ((ml * v.concPerMl) / 60).toFixed(3);
+        list.push({ ...v, ml, primaryRate: `${uHr} U/hr`, secondaryRate: `${uMin} U/min` });
+      } else {
+        const mcgKgHr = ((ml * v.concPerMl) / w).toFixed(2);
+        const mcgKgMin = ((ml * v.concPerMl) / w / 60).toFixed(3);
+        list.push({ ...v, ml, primaryRate: `${mcgKgHr} mcg/kg/hr`, secondaryRate: `${mcgKgMin} mcg/kg/min` });
+      }
+    }
+  });
+  return list;
+}
+
+function hasActivePressor() {
+  return getActiveVasopressors().some(v => v.isPressor);
+}
+
+function autoEvaluateSeverity() {
+  if (state.severityManual) return;
+  const isSevere = (Number(state.pt.sofa) >= 6) || (Number(state.pt.apache) >= 15) || hasActivePressor();
+  state.severity = isSevere ? "severe" : "mild";
+}
 
 function currentPrimarySite() {
   return state.pathogen === "fungal" ? state.funSite : state.bacSite;
@@ -1567,14 +2162,12 @@ function getInferredTier() {
   return "community";
 }
 
-// ================= NHI AUTO-DERIVATION =================
 function getAutoNHI() {
   const set = new Set();
   const reasons = [];
-
   if (state.severity === "severe") {
     set.add("sepsis");
-    reasons.push("嚴重度為重症/休克 ➔ 嚴重敗血症");
+    reasons.push("重症 / 高 SOFA / 升壓劑使用 ➔ 嚴重敗血症");
   }
   if (state.risks.has("r4") || activeSitesList().includes("fn")) {
     set.add("immuno");
@@ -1582,13 +2175,13 @@ function getAutoNHI() {
   }
   const hasDiffRisk = ["r1", "r2", "r3", "r5", "r6"].some(id => state.risks.has(id));
   const hasDiffSite = activeSitesList().some(s => ["crbsi", "pji", "cns_postop", "vascular"].includes(s));
-  if (hasDiffRisk || hasDiffSite) {
+  if (hasDiffRisk || hasDiffSite || state.isDialysis) {
     set.add("difficult");
-    reasons.push("近期住院/用藥/管路/MDRO ➔ 困難治療照護處置");
+    reasons.push("近期住院/用藥/洗腎/管路/MDRO ➔ 困難治療照護處置");
   }
   if (set.size === 0) {
     set.add("complicated");
-    reasons.push("未勾選特定高風險因子（如一般社區型）➔ 預設自動帶入「複雜性感染」");
+    reasons.push("未帶入高風險背景因子（如一般社區型）➔ 預設自動勾選「複雜性感染」");
   }
   return { set, reasons };
 }
@@ -1597,7 +2190,6 @@ function getActiveNHISet() {
   return state.nhiManual ? state.nhiManual : getAutoNHI().set;
 }
 
-// ================= CULTURE VALIDATION (SUPPORTS DUAL SITE!) =================
 function checkCultureValidation() {
   if (state.purpose !== "therapeutic" || state.strategy !== "targeted") {
     return { status: "na", mismatched: [], matched: [], unmatchedSites: [] };
@@ -1619,26 +2211,16 @@ function checkCultureValidation() {
     }
   });
 
-  if (mismatched.length > 0) {
-    return { status: "mismatch", mismatched, matched, unmatchedSites: [] };
-  }
-  if (matched.length === 0) {
-    return { status: "empty", mismatched: [], matched: [], unmatchedSites: sites };
-  }
+  if (mismatched.length > 0) return { status: "mismatch", mismatched, matched, unmatchedSites: [] };
+  if (matched.length === 0) return { status: "empty", mismatched: [], matched: [], unmatchedSites: sites };
   const unmatchedSites = sites.filter(s => !coveredSites.has(s));
-  if (unmatchedSites.length > 0) {
-    // Dual-site compromise: partial match! Do NOT hard block; auto-treat as Empirical + reference culture
-    return { status: "partial", mismatched: [], matched, unmatchedSites };
-  }
+  if (unmatchedSites.length > 0) return { status: "partial", mismatched: [], matched, unmatchedSites };
   return { status: "ok", mismatched: [], matched, unmatchedSites: [] };
 }
 
-// ================= SINGLE-SITE BASE RULES =================
+// ================= RECOMMENDATION ENGINE =================
 function getSingleSiteRules(site, tier) {
-  let rec = [];
-  let consultPool = [];
-  let notRec = [];
-  let alerts = [];
+  let rec = [], consultPool = [], notRec = [], alerts = [];
 
   if (state.pathogen === "fungal") {
     if (site === "candidemia" || site === "iai_candida") {
@@ -1662,7 +2244,7 @@ function getSingleSiteRules(site, tier) {
     } else if (site === "mucor") {
       rec = ["Liposomal Amphotericin B", "Posaconazole"];
       consultPool = ["Isavuconazole"];
-      alerts.push({ type: "amber", text: "⚠️ <strong>毛黴菌病 (Mucormycosis)</strong> 首選為 Liposomal Amphotericin B（高劑量）並評估外科清創；Isavuconazole / Posaconazole 為替代或降階選項。" });
+      alerts.push({ type: "amber", text: "⚠️ <strong>毛黴菌病 (Mucormycosis)</strong> 首選為 Liposomal Amphotericin B（高劑量）並評估外科清創。" });
       notRec = [
         { name: "Voriconazole", reason: "毛黴菌 (Mucorales) 對 Voriconazole 天然具抗藥性，嚴禁使用。" },
         { name: "Fluconazole", reason: "Fluconazole 對毛黴菌 (Mucorales) 天然無效。" }
@@ -1684,7 +2266,7 @@ function getSingleSiteRules(site, tier) {
   // BACTERIA
   if (site === "scrub_q") {
     rec = ["Doxycycline", "Minocycline", "Azithromycin"];
-    alerts.push({ type: "blue", text: "💡 <strong>恙蟲病 / 斑疹傷寒 / Q 熱</strong>首選為 <strong>Doxycycline</strong>；若病人 NPO 需靜脈給藥，優先選擇 <strong>IV Minocycline</strong>；懷孕婦女請改選 <strong>Azithromycin</strong>。" });
+    alerts.push({ type: "blue", text: "💡 <strong>恙蟲病 / 斑疹傷寒 / Q 熱</strong>首選 <strong>Doxycycline</strong>；NPO 需靜脈給藥優先選 <strong>IV Minocycline</strong>；孕婦改選 <strong>Azithromycin</strong>。" });
     notRec = [
       { name: "Ceftriaxone", reason: "Beta-lactam 類對立克次體／恙蟲病／Q 熱天然無效。" },
       { name: "Pip-Taz", reason: "Beta-lactam 類對立克次體／恙蟲病／Q 熱天然無效。" },
@@ -1694,22 +2276,22 @@ function getSingleSiteRules(site, tier) {
   }
   if (site === "lepto") {
     rec = ["Ceftriaxone", "Doxycycline", "Minocycline", "Ampicillin", "Azithromycin"];
-    alerts.push({ type: "blue", text: "💡 <strong>鉤端螺旋體病</strong>：重症住院首選 IV Ceftriaxone 或 Ampicillin；輕中度可選 Doxycycline（無法口服可用 IV Minocycline）。" });
+    alerts.push({ type: "blue", text: "💡 <strong>鉤端螺旋體病</strong>：重症住院首選 IV Ceftriaxone 或 Ampicillin；輕中度可選 Doxycycline / IV Minocycline。" });
     return { rec, consultPool, notRec, alerts };
   }
   if (site === "atypical_gen") {
     rec = ["Doxycycline", "Azithromycin", "Minocycline", "Moxifloxacin", "Levofloxacin", "Ceftriaxone"];
-    alerts.push({ type: "blue", text: "💡 非典型病原（<i>Mycoplasma</i> / <i>Chlamydia</i>）首選 <strong>Doxycycline</strong> 或 Azithromycin；若為 PID 請併用 Ceftriaxone 涵蓋淋病雙球菌。" });
+    alerts.push({ type: "blue", text: "💡 非典型病原（<i>Mycoplasma</i> / <i>Chlamydia</i>）首選 <strong>Doxycycline</strong> 或 Azithromycin；若為 PID 請併 Ceftriaxone。" });
     return { rec, consultPool, notRec, alerts };
   }
   if (site === "cdi") {
     rec = ["Vancomycin", "Metronidazole"];
     consultPool = ["Fidaxomicin"];
-    alerts.push({ type: "blue", text: "💡 <strong>困難梭菌感染 (CDI)</strong> 首選 <strong>Fidaxomicin 200mg PO Q12H</strong>（需照會 ID）或 <strong>口服 Vancomycin 125mg Q6H</strong>（⚠️ 靜脈注射 IV Vancomycin 無效）。" });
+    alerts.push({ type: "blue", text: "💡 <strong>困難梭菌感染 (CDI)</strong> 首選 <strong>Fidaxomicin 200mg PO Q12H</strong>（需照會 ID）或 <strong>口服 Vancomycin 125mg Q6H</strong>（⚠️ IV Vancomycin 無效）。" });
     notRec = [
-      { name: "Ceftriaxone", reason: "非 CDI 治療藥物，易進一步破壞腸道菌叢加重腹瀉與復發。" },
+      { name: "Ceftriaxone", reason: "非 CDI 治療藥物，易破壞腸道菌叢加重腹瀉與復發。" },
       { name: "Pip-Taz", reason: "非 CDI 治療藥物，廣效抗生素可能惡化 CDI。" },
-      { name: "Meropenem", reason: "非 CDI 治療藥物，廣效 Carbapenem 會破壞腸道厭氧菌保護層。" }
+      { name: "Meropenem", reason: "非 CDI 治療藥物，會破壞腸道厭氧菌保護層。" }
     ];
     return { rec, consultPool, notRec, alerts };
   }
@@ -1732,7 +2314,7 @@ function getSingleSiteRules(site, tier) {
   if (site === "urti") {
     if (tier === "community") {
       rec = ["Amo-Clav", "Ampi-Sulb", "Cefazolin", "Ceftriaxone", "Azithromycin", "Doxycycline", "Minocycline", "Moxifloxacin", "Levofloxacin"];
-      alerts.push({ type: "blue", text: "💡 多數上呼吸道感染為病毒性，請確認符合細菌性鼻竇炎／鏈球菌咽炎等適應症後再開立。" });
+      alerts.push({ type: "blue", text: "💡 多數上呼吸道感染為病毒性，請確認符合細菌性適應症後再開立。" });
       notRec = [
         { name: "Pip-Taz", reason: "上呼吸道感染不建議常規開立抗綠膿桿菌廣效藥物。" },
         { name: "Meropenem", reason: "上呼吸道感染禁止過度使用後線 Carbapenem。" },
@@ -1911,14 +2493,9 @@ function getSingleSiteRules(site, tier) {
   return { rec, consultPool, notRec, alerts };
 }
 
-// ================= MASTER ENGINE: DUAL-SITE + SEVERITY + SAFETY MODIFIERS =================
 function getRecommendations() {
-  let rec = [];
-  let consultPool = [];
-  let notRecMap = new Map(); // name -> reason
-  let alerts = [];
-  let rankNotes = {}; // name -> { dir: 'up'|'down', text }
-
+  let rec = [], consultPool = [], alerts = [], rankNotes = {};
+  let notRecMap = new Map();
   const addNotRec = (name, reason) => {
     if (!notRecMap.has(name)) notRecMap.set(name, reason);
     else if (!notRecMap.get(name).includes(reason)) notRecMap.set(name, notRecMap.get(name) + "；" + reason);
@@ -1928,14 +2505,9 @@ function getRecommendations() {
     if (state.prophTiming === "post") {
       alerts.push({ type: "amber", text: "⏱️ <strong>術後防呆鎖定啟動</strong>：手術預防性抗生素於術後醫囑上限自動鎖定 <strong>≤ 48 小時</strong>（常規潔淨手術建議 ≤ 24 小時）。" });
     }
-    if (state.prophType === "clean") {
-      rec = ["Cefazolin"];
-    } else if (state.prophType === "anaerobe") {
-      rec = ["Cefoxitin", "Flomoxef", "Ampi-Sulb", "Cefazolin", "Metronidazole"];
-      alerts.push({ type: "blue", text: "💡 腸胃道、大腸直腸、婦產科或頭頸部手術需涵蓋厭氧菌（本院無 Cefmetazole，已自動以 Cefoxitin / Flomoxef / Ampi-Sulb / Cefazolin + Metronidazole 呈現）。" });
-    } else {
-      rec = ["Vancomycin", "Teicoplanin", "Clindamycin", "Gentamicin"];
-    }
+    if (state.prophType === "clean") rec = ["Cefazolin"];
+    else if (state.prophType === "anaerobe") rec = ["Cefoxitin", "Flomoxef", "Ampi-Sulb", "Cefazolin", "Metronidazole"];
+    else rec = ["Vancomycin", "Teicoplanin", "Clindamycin", "Gentamicin"];
     [
       { name: "Ceftriaxone", reason: "三代頭孢不建議作為常規手術預防，易誘發抗藥性菌株。" },
       { name: "Pip-Taz", reason: "抗綠膿桿菌廣效藥物不建議用於常規手術預防。" },
@@ -1946,100 +2518,73 @@ function getRecommendations() {
   } else {
     const tier = getInferredTier();
     const sites = activeSitesList();
+    const recSet = [], conSet = [];
 
-    // Merge primary (+ optional secondary)
-    const recSet = [];
-    const conSet = [];
-    sites.forEach((s, idx) => {
+    sites.forEach(s => {
       const r = getSingleSiteRules(s, tier);
       r.rec.forEach(n => { if (!recSet.includes(n)) recSet.push(n); });
       r.consultPool.forEach(n => { if (!conSet.includes(n)) conSet.push(n); });
       r.notRec.forEach(x => addNotRec(x.name, (sites.length > 1 ? `[${getSiteNameById(s)}] ` : "") + x.reason));
-      r.alerts.forEach(a => {
-        if (!alerts.some(e => e.text === a.text)) alerts.push(a);
-      });
+      r.alerts.forEach(a => { if (!alerts.some(e => e.text === a.text)) alerts.push(a); });
     });
 
-    // If dual-site, any drug excluded by EITHER site's hard PK/PD is removed from rec
     rec = recSet.filter(n => !notRecMap.has(n));
     consultPool = conSet.filter(n => !notRecMap.has(n));
 
     if (sites.length > 1) {
       alerts.unshift({
         type: "teal",
-        text: `🔗 <strong>雙重感染合併模式</strong>（${sites.map(getSiteNameById).join(" ＋ ")}）：已合併兩部位涵蓋藥品池，並自動取<strong>雙部位 PK/PD 防呆聯集</strong>（任一部位禁用之藥物皆移入不建議區）。`
+        text: `🔗 <strong>雙重感染合併模式</strong>（${sites.map(getSiteNameById).join(" ＋ ")}）：已合併兩部位涵蓋藥品池，並套用雙部位 PK/PD 防呆聯集。`
       });
     }
 
-    // ---- SEVERITY-DRIVEN RE-RANKING (Decoupled from MDRO!) ----
     if (state.pathogen === "bacteria" && state.severity === "severe") {
       if (tier === "community" && sites.includes("pneumonia")) {
-        // Severe CAP (CURB-65 >= 3): Push Ampi-Sulb / Ceftriaxone + Levofloxacin / Moxifloxacin / Azithromycin / Doxycycline to TOP!
-        const boostList = ["Ampi-Sulb", "Ceftriaxone", "Levofloxacin", "Moxifloxacin", "Azithromycin", "Doxycycline"];
-        boostList.slice().reverse().forEach(d => {
+        ["Ampi-Sulb", "Ceftriaxone", "Levofloxacin", "Moxifloxacin", "Azithromycin", "Doxycycline"].slice().reverse().forEach(d => {
           const idx = rec.indexOf(d);
-          if (idx >= 0) {
-            rec.splice(idx, 1);
-            rec.unshift(d);
-            rankNotes[d] = { dir: "up", text: "⬆️ 重症 CAP (CURB-65 ≥ 3) 建議雙藥首選" };
-          }
+          if (idx >= 0) { rec.splice(idx, 1); rec.unshift(d); rankNotes[d] = { dir: "up", text: "⬆️ 重症 CAP 建議雙藥首選" }; }
         });
-        alerts.unshift({
-          type: "amber",
-          text: "🔥 <strong>重症 CAP（CURB-65 ≥ 3 / 重症）</strong>：不需直接跳至 Polymyxin，系統已將 <strong>Beta-lactam（Ampi-Sulb / Ceftriaxone）＋ 呼吸系統 FQ（Levofloxacin / Moxifloxacin）或 Macrolide / Doxycycline</strong> 推升至第一順位，建議雙藥併開。"
-        });
+        alerts.unshift({ type: "amber", text: "🔥 <strong>重症 CAP</strong>：系統已將 <strong>Beta-lactam（Ampi-Sulb / Ceftriaxone）＋ 呼吸系統 FQ / Macrolide / Doxycycline</strong> 推升至第一順位。" });
       } else if (tier === "hospital") {
-        // Hospital-acquired + SOFA >= 6 / Septic shock: Push Meropenem (and anti-MRSA) to #1 above Pip-Taz!
-        const boostList = ["Meropenem", "Vancomycin", "Teicoplanin"];
-        boostList.slice().reverse().forEach(d => {
+        ["Meropenem", "Vancomycin", "Teicoplanin"].slice().reverse().forEach(d => {
           const idx = rec.indexOf(d);
           if (idx >= 0) {
-            rec.splice(idx, 1);
-            rec.unshift(d);
-            rankNotes[d] = { dir: "up", text: d === "Meropenem" ? "⬆️ 重症 (SOFA ≥ 6) 升至第一順位" : "⬆️ 重症敗血性休克考量 MRSA 涵蓋" };
+            rec.splice(idx, 1); rec.unshift(d);
+            rankNotes[d] = { dir: "up", text: d === "Meropenem" ? `⬆️ 重症 (SOFA ${state.pt.sofa} / APACHE ${state.pt.apache}) 升至第一順位` : "⬆️ 重症休克考量 MRSA 涵蓋" };
           }
         });
-        alerts.unshift({
-          type: "amber",
-          text: "🔥 <strong>院內感染併重症（SOFA ≥ 6 / 休克 / 高 APACHE II）</strong>：已自動將 <strong>Meropenem</strong> 提升至第一順位（原 Pip-Taz / Cefepime 順延至次順位），並提前顯示 Anti-MRSA 選項供評估併開。"
-        });
+        alerts.unshift({ type: "amber", text: `🔥 <strong>院內感染併重症</strong>（SOFA ${state.pt.sofa} / APACHE II ${state.pt.apache}${hasActivePressor() ? " / 升壓劑使用中" : ""}）：已將 <strong>Meropenem</strong> 提升至第一順位（Pip-Taz / Cefepime 順延）。` });
       } else if (tier === "community") {
-        // Other severe community infections (e.g., severe UTI / IAI / BSI): push broad community bactericidal agents up
         ["Ceftriaxone", "Ertapenem", "Ampi-Sulb"].slice().reverse().forEach(d => {
           const idx = rec.indexOf(d);
-          if (idx >= 0) {
-            rec.splice(idx, 1);
-            rec.unshift(d);
-            rankNotes[d] = { dir: "up", text: "⬆️ 重症社區感染優先推升" };
-          }
+          if (idx >= 0) { rec.splice(idx, 1); rec.unshift(d); rankNotes[d] = { dir: "up", text: "⬆️ 重症社區感染優先推升" }; }
         });
       }
     }
   }
 
-  // ---- SAFETY MODIFIERS (Auto Labs + Manual Body Constitution) ----
-  const isRenalImpaired = state.renal !== "normal" || state.safety.nephroRisk;
+  // CRRT high-effluent dose alert
+  if (state.isDialysis && state.dialysisMode === "cvvhd") {
+    const flowPerKg = state.crrtFlowMlHr / Math.max(20, state.pt.weight);
+    alerts.unshift({
+      type: "blue",
+      text: `🩸 <strong>CRRT 流速連動</strong>：目前護理紀錄廢液流速為 <strong>${state.crrtFlowMlHr} mL/hr（${flowPerKg.toFixed(1)} mL/kg/hr）</strong>；${flowPerKg >= 30 ? "屬高強度清除（≥30 mL/kg/hr），Beta-lactam / Vancomycin 建議採上限劑量並監測濃度。" : "屬標準 CRRT 流速，已帶入 CRRT 調整劑量。"}`
+    });
+  }
+
+  // Safety Modifiers
+  const renalKey = getEffectiveRenalKey();
+  const isRenalImpaired = renalKey !== "normal" || state.safety.nephroRisk;
   const safetyBannerParts = [];
 
-  // Helper to demote a drug to end of rec with note
   const demote = (name, reasonText) => {
     const idx = rec.indexOf(name);
-    if (idx >= 0) {
-      rec.splice(idx, 1);
-      rec.push(name);
-      rankNotes[name] = { dir: "down", text: "⬇️ " + reasonText };
-    }
+    if (idx >= 0) { rec.splice(idx, 1); rec.push(name); rankNotes[name] = { dir: "down", text: "⬇️ " + reasonText }; }
   };
-  // Helper to promote a drug near top if present
   const promote = (name, reasonText) => {
     const idx = rec.indexOf(name);
-    if (idx >= 0) {
-      rec.splice(idx, 1);
-      rec.unshift(name);
-      rankNotes[name] = { dir: "up", text: "⬆️ " + reasonText };
-    }
+    if (idx >= 0) { rec.splice(idx, 1); rec.unshift(name); rankNotes[name] = { dir: "up", text: "⬆️ " + reasonText }; }
   };
-  // Helper to move drug from rec/consult to notRec
   const ban = (name, reasonText) => {
     const rIdx = rec.indexOf(name);
     if (rIdx >= 0) { rec.splice(rIdx, 1); addNotRec(name, reasonText); }
@@ -2047,48 +2592,38 @@ function getRecommendations() {
     if (cIdx >= 0) { consultPool.splice(cIdx, 1); addNotRec(name, reasonText); }
   };
 
-  // 1. Severe / Mild Beta-lactam allergy
   if (state.safety.blAllergy === "severe") {
-    safetyBannerParts.push("嚴重 Beta-lactam 過敏（已將 Penicillin/頭孢/Carbapenem 移入不建議）");
+    safetyBannerParts.push("嚴重 Beta-lactam 過敏（Penicillin/頭孢/Carbapenem 移入不建議）");
     [...rec, ...consultPool].forEach(name => {
       const d = DRUGS[name];
-      if (d && d.blGroup && d.blGroup !== "mono") {
-        ban(name, "病人具嚴重 Beta-lactam 過敏史（休克/SCAR），避開此類 Beta-lactam。");
-      }
+      if (d && d.blGroup && d.blGroup !== "mono") ban(name, "HIS 過敏檔顯示嚴重 Beta-lactam 過敏（休克/SCAR）。");
     });
   } else if (state.safety.blAllergy === "mild") {
-    safetyBannerParts.push("非嚴重 Beta-lactam 皮疹（已降級 Penicillin，保留 Cefazolin/頭孢）");
+    safetyBannerParts.push("非嚴重 Beta-lactam 皮疹（Penicillin 降順位，保留頭孢）");
     rec.slice().forEach(name => {
       const d = DRUGS[name];
-      if (d && d.blGroup === "pcn") demote(name, "Penicillin 過敏史降順位（可優先考量頭孢）");
+      if (d && d.blGroup === "pcn") demote(name, "Penicillin 過敏史降順位");
     });
   }
 
-  // 2. Pregnancy / Lactation
   if (state.safety.pregnant) {
-    safetyBannerParts.push("懷孕/哺乳（已將 FQ、四環素、Aminoglycosides、Azoles 移入不建議）");
+    safetyBannerParts.push("懷孕/哺乳（FQ、四環素、Aminoglycosides、Azoles 移入不建議）");
     [...rec, ...consultPool].forEach(name => {
       const d = DRUGS[name];
-      if (d && d.pregAvoid) ban(name, "懷孕／哺乳期禁忌或具胎兒毒性風險，請優先選用安全替代藥。");
+      if (d && d.pregAvoid) ban(name, "懷孕／哺乳期禁忌或胎兒毒性風險。");
     });
     if (rec.includes("Azithromycin")) promote("Azithromycin", "懷孕期非典型／恙蟲病安全替代");
     if (rec.includes("Liposomal Amphotericin B")) promote("Liposomal Amphotericin B", "懷孕期侵襲性黴菌安全首選");
   }
 
-  // 3. Renal impairment / High Nephrotoxicity Risk
   if (isRenalImpaired) {
-    safetyBannerParts.push("腎功能異常/高腎毒風險（降級 Vancomycin/Aminoglycosides/Colistin/傳統 AmB）");
-    ["Vancomycin", "Amikacin", "Gentamicin", "Amphotericin B deoxycholate", "TMP-SMX"].forEach(n => {
-      demote(n, "高腎毒性風險已降順位");
-    });
-    if (!activeSitesList().includes("cuti_apn") && !activeSitesList().includes("cauti") && !activeSitesList().includes("cystitis")) {
-      demote("Polymyxin E", "高腎毒性降順位（優先考量 Polymyxin B）");
-    }
+    safetyBannerParts.push("腎功能異常/高腎毒風險（降級高腎毒藥）");
+    ["Vancomycin", "Amikacin", "Gentamicin", "Amphotericin B deoxycholate", "TMP-SMX"].forEach(n => demote(n, "高腎毒性風險降順位"));
+    if (!activeSitesList().some(s => ["cuti_apn", "cauti", "cystitis"].includes(s))) demote("Polymyxin E", "高腎毒性降順位（優先 Polymyxin B）");
     if (rec.includes("Cefepime")) rankNotes["Cefepime"] = { dir: "down", text: "⚠️ 腎功能不佳須防 Cefepime 神經毒性" };
     if (rec.includes("Voriconazole")) rankNotes["Voriconazole"] = { dir: "down", text: "⚠️ CrCl <50 避免 IV (SBECD 累積)，改 PO" };
   }
 
-  // 4. Liver abnormality / Jaundice
   if (state.safety.liverAbn) {
     safetyBannerParts.push("肝功能異常/黃疸（降級 Moxifloxacin/Tigecycline/Ceftriaxone，推升 Cefotaxime）");
     ["Moxifloxacin", "Tigecycline", "Ceftriaxone", "Voriconazole", "Caspofungin"].forEach(n => {
@@ -2097,13 +2632,11 @@ function getRecommendations() {
     if (rec.includes("Cefotaxime")) promote("Cefotaxime", "腎臟代謝，黃疸/膽道阻塞優先於 Ceftriaxone");
   }
 
-  // 5. Coagulopathy (PT/INR prolonged)
   if (state.safety.coagAbn) {
     safetyBannerParts.push("PT/INR 延長（降級 Cefo-Sulb 並提示 Vit K）");
-    demote("Cefo-Sulb", "PT/INR 延長易惡化出血（使用須補 Vit K）");
+    demote("Cefo-Sulb", "PT/INR 延長易惡化出血（須補 Vit K）");
   }
 
-  // 6. Seizure history
   if (state.safety.seizure) {
     safetyBannerParts.push("癲癇史（降級 Imipenem/Cefepime，推升 Meropenem）");
     ["Imipenem/Cilastatin", "Cefepime"].forEach(n => demote(n, "癲癇史易誘發發作，已降順位"));
@@ -2111,71 +2644,72 @@ function getRecommendations() {
     if (rec.includes("Meropenem")) promote("Meropenem", "癲癇風險低於 Imipenem，已升至首選");
   }
 
-  // 7. QT prolongation
   if (state.safety.qt) {
     safetyBannerParts.push("QT 延長（降級 FQ/Azithromycin/Voriconazole）");
-    ["Moxifloxacin", "Levofloxacin", "Ciprofloxacin", "Nemonoxacin", "Azithromycin", "Voriconazole", "Posaconazole", "Fluconazole"].forEach(n => {
-      demote(n, "具 QT 延長風險，已降順位");
-    });
+    ["Moxifloxacin", "Levofloxacin", "Ciprofloxacin", "Nemonoxacin", "Azithromycin", "Voriconazole", "Posaconazole", "Fluconazole"].forEach(n => demote(n, "具 QT 延長風險，已降順位"));
     if (consultPool.includes("Isavuconazole")) rankNotes["Isavuconazole"] = { dir: "up", text: "⬆️ 會縮短 QT（QT 延長優選）" };
   }
 
   if (safetyBannerParts.length > 0) {
-    alerts.unshift({
-      type: "teal",
-      text: "🧬 <strong>用藥安全體質已自動介入排序</strong>：" + safetyBannerParts.join("；") + "。"
-    });
+    alerts.unshift({ type: "teal", text: "🧬 <strong>HIS 安全體質自動介入排序</strong>：" + safetyBannerParts.join("；") + "。" });
   }
 
   const notRec = Array.from(notRecMap.entries()).map(([name, reason]) => ({ name, reason }));
   return { rec, consultPool, notRec, alerts, rankNotes };
 }
 
-// ================= ACTIONS =================
-function setRenal(renal) {
-  state.renal = renal;
-  document.querySelectorAll("#renalBtns .pill-btn").forEach(b => b.classList.toggle("active", b.dataset.renal === renal));
-  const map = {
-    normal: { txt: "Cr 0.79 · GFR 75", warn: false },
-    ckd: { txt: "Cr 2.45 · GFR 25", warn: true },
-    hd: { txt: "ESRD on HD (TIW)", warn: true },
-    cvvhd: { txt: "AKI on CVVHD", warn: true },
-    capd: { txt: "ESRD on CAPD", warn: true }
-  };
-  document.getElementById("renalLabVal").textContent = map[renal].txt;
-  document.getElementById("renalLabBox").className = "lab-box" + (map[renal].warn ? " warn" : "");
+// ================= EVENT HANDLERS =================
+function onPatientParamChange() {
+  state.pt.age = Number(document.getElementById("ptAge").value) || 68;
+  state.pt.sex = document.getElementById("ptSex").value;
+  state.pt.weight = Number(document.getElementById("ptWeight").value) || 65;
+  state.pt.cr = Number(document.getElementById("ptCr").value) || 0.79;
+  render();
+}
+
+function onScoreChange() {
+  state.pt.sofa = Number(document.getElementById("ptSofa").value) || 0;
+  state.pt.apache = Number(document.getElementById("ptApache").value) || 0;
+  state.pt.cci = Number(document.getElementById("ptCci").value) || 0;
+  state.severityManual = false;
+  state.nhiManual = null;
+  autoEvaluateSeverity();
+  render();
+}
+
+function onVasoChange(id, val) {
+  state.vasoMlHr[id] = Math.max(0, Number(val) || 0);
+  state.severityManual = false;
+  state.nhiManual = null;
+  autoEvaluateSeverity();
+  render();
+}
+
+function toggleDialysis(checked) {
+  state.isDialysis = checked;
+  if (checked) state.risks.add("r5");
+  state.nhiManual = null;
+  render();
+}
+
+function setDialysisMode(mode) {
+  state.dialysisMode = mode;
+  render();
+}
+
+function onCrrtFlowChange() {
+  state.crrtFlowMlHr = Math.max(100, Number(document.getElementById("crrtFlowInput").value) || 1500);
   render();
 }
 
 function toggleSafety(key) {
   state.safety[key] = !state.safety[key];
-  syncSafetyUI();
   render();
 }
 
 function setBlAllergy(val) {
   state.safety.blAllergy = val;
-  syncSafetyUI();
   render();
-}
-
-function syncSafetyUI() {
-  const s = state.safety;
-  document.getElementById("btnLiverAbn").className = "pill-btn" + (s.liverAbn ? " active-warn" : "");
-  document.getElementById("btnCoagAbn").className = "pill-btn" + (s.coagAbn ? " active-warn" : "");
-  document.getElementById("btnNephroRisk").className = "pill-btn" + (s.nephroRisk ? " active-warn" : "");
-  document.getElementById("btnPregnant").className = "pill-btn" + (s.pregnant ? " active-warn" : "");
-  document.getElementById("btnSeizure").className = "pill-btn" + (s.seizure ? " active-warn" : "");
-  document.getElementById("btnQt").className = "pill-btn" + (s.qt ? " active-warn" : "");
-
-  document.getElementById("blNone").className = "pill-btn" + (s.blAllergy === "none" ? " active" : "");
-  document.getElementById("blMild").className = "pill-btn" + (s.blAllergy === "mild" ? " active-warn" : "");
-  document.getElementById("blSevere").className = "pill-btn" + (s.blAllergy === "severe" ? " active-warn" : "");
-
-  document.getElementById("liverLabVal").textContent = s.liverAbn ? "AST 180 · ALT 210 · Bil-T 4.2" : "19 / 17 / 0.8";
-  document.getElementById("liverLabBox").className = "lab-box" + (s.liverAbn ? " warn" : "");
-  document.getElementById("coagLabVal").textContent = s.coagAbn ? "INR 2.35 (延長)" : "INR 1.02 (正常)";
-  document.getElementById("coagLabBox").className = "lab-box" + (s.coagAbn ? " warn" : "");
 }
 
 function setPurpose(purpose) {
@@ -2195,7 +2729,6 @@ function setPathogen(path) {
   document.getElementById("pathBac").classList.toggle("active", path === "bacteria");
   document.getElementById("pathFun").classList.toggle("active", path === "fungal");
   document.getElementById("severityBlock").style.display = path === "bacteria" ? "block" : "none";
-  document.getElementById("riskFactorsBlock").style.display = path === "bacteria" ? "block" : "none";
   document.getElementById("secondarySiteWrap").style.display = path === "bacteria" ? "block" : "none";
 
   const stratGroup = document.getElementById("strategyGroup");
@@ -2243,12 +2776,9 @@ function toggleCategory(catId) {
 }
 
 function selectSite(siteId, catId) {
-  if (state.pathogen === "fungal") {
-    state.funSite = siteId;
-    state.openFunCat = catId;
-  } else {
-    state.bacSite = siteId;
-    state.openBacCat = catId;
+  if (state.pathogen === "fungal") { state.funSite = siteId; state.openFunCat = catId; }
+  else {
+    state.bacSite = siteId; state.openBacCat = catId;
     if (state.secondarySite === siteId) state.secondarySite = "";
   }
   state.nhiManual = null;
@@ -2266,11 +2796,10 @@ function toggleAspiration() {
   render();
 }
 
-function setSeverity(sev) {
+function setSeverity(sev, manual) {
   state.severity = sev;
+  state.severityManual = Boolean(manual);
   state.nhiManual = null;
-  document.getElementById("sevMild").className = "seg-btn" + (sev === "mild" ? " active" : "");
-  document.getElementById("sevSevere").className = "seg-btn" + (sev === "severe" ? " active-red" : "");
   render();
 }
 
@@ -2284,28 +2813,19 @@ function toggleRisk(id) {
 function clearRisks() {
   state.risks.clear();
   state.nhiManual = null;
-  document.querySelectorAll("#riskChecklist input").forEach(i => i.checked = false);
   render();
 }
 
 function toggleNHI(id) {
   const cur = new Set(getActiveNHISet());
-  if (cur.has(id)) {
-    if (cur.size === 1) return; // keep at least one
-    cur.delete(id);
-  } else {
-    cur.add(id);
-  }
+  if (cur.has(id)) { if (cur.size === 1) return; cur.delete(id); }
+  else cur.add(id);
   state.nhiManual = cur;
   render();
 }
 
 function toggleCulture(cid) {
-  if (state.selectedCultures.has(cid)) {
-    state.selectedCultures.delete(cid);
-    render();
-    return;
-  }
+  if (state.selectedCultures.has(cid)) { state.selectedCultures.delete(cid); render(); return; }
   state.selectedCultures.add(cid);
   render();
   if (checkCultureValidation().status === "mismatch") openMismatchModal();
@@ -2402,7 +2922,7 @@ function revealRecommendations() {
   const val = checkCultureValidation();
   if (val.status === "mismatch") { openMismatchModal(); return; }
   if (val.status === "empty") {
-    alert("針對性治療請先在左側勾選對應培養報告，或改選「經驗性」治療。");
+    alert("針對性治療請先勾選對應培養報告，或改選「經驗性」治療。");
     return;
   }
   state.revealed = true;
@@ -2416,8 +2936,6 @@ function hideRecommendations() {
 
 function resetForm() {
   state.revealed = false;
-  state.renal = "normal";
-  state.safety = { liverAbn: false, coagAbn: false, nephroRisk: false, blAllergy: "none", pregnant: false, seizure: false, qt: false };
   state.purpose = "therapeutic";
   state.pathogen = "bacteria";
   state.strategy = "empirical";
@@ -2425,84 +2943,17 @@ function resetForm() {
   state.secondarySite = "";
   state.openBacCat = "resp";
   state.aspiration = false;
-  state.severity = "mild";
-  state.risks.clear();
+  state.severityManual = false;
   state.nhiManual = null;
   state.selectedCultures.clear();
   state.cart = [];
   document.getElementById("aspirationCheck").checked = false;
-  document.querySelectorAll("#riskChecklist input").forEach(i => i.checked = false);
-  setRenal("normal");
-  syncSafetyUI();
-  setSeverity("mild");
+  autoEvaluateSeverity();
   setPurpose("therapeutic");
   setPathogen("bacteria");
 }
 
-// Presets (keep revealed = false on first load so presenter can click the big CTA, except mismatch which shows modal)
-function applyPreset(key) {
-  resetForm();
-  if (key === "cap_severe") {
-    state.bacSite = "pneumonia";
-    state.openBacCat = "resp";
-    setSeverity("severe");
-  } else if (key === "hap_sofa") {
-    state.bacSite = "pneumonia";
-    state.openBacCat = "resp";
-    state.risks.add("r1"); state.risks.add("r2");
-    document.getElementById("rf_r1").checked = true;
-    document.getElementById("rf_r2").checked = true;
-    setSeverity("severe");
-  } else if (key === "dual_site") {
-    state.bacSite = "pneumonia";
-    state.secondarySite = "cuti_apn";
-    state.openBacCat = "resp";
-    state.strategy = "targeted";
-    state.selectedCultures.add("c_urine_kpc");
-    state.risks.add("r1");
-    document.getElementById("rf_r1").checked = true;
-    syncStrategyUI();
-    state.revealed = true;
-    render();
-  } else if (key === "mismatch") {
-    state.bacSite = "pneumonia";
-    state.openBacCat = "resp";
-    state.strategy = "targeted";
-    state.selectedCultures.add("c_urine_kpc");
-    syncStrategyUI();
-    render();
-    openMismatchModal();
-  } else if (key === "scrub") {
-    state.bacSite = "scrub_q";
-    state.openBacCat = "zoonotic_cat";
-    state.revealed = true;
-    render();
-  } else if (key === "cre_consult") {
-    state.bacSite = "cuti_apn";
-    state.openBacCat = "uti_cat";
-    state.strategy = "targeted";
-    state.selectedCultures.add("c_urine_kpc");
-    state.risks.add("r6");
-    document.getElementById("rf_r6").checked = true;
-    setSeverity("severe");
-    syncStrategyUI();
-    state.revealed = true;
-    render();
-  } else if (key === "pregnant_uti") {
-    state.bacSite = "cuti_apn";
-    state.openBacCat = "uti_cat";
-    state.safety.pregnant = true;
-    syncSafetyUI();
-    state.revealed = true;
-    render();
-  } else if (key === "proph_post") {
-    setPurpose("prophylactic");
-    setProphTiming("post");
-    setProphType("anaerobe");
-  }
-}
-
-// ================= CART, SOFT STOP & ID CONSULT APPROVAL FLOW =================
+// ================= CART, SAME-CLASS INTERCEPT & CONSULT APPROVAL =================
 function handleDrugClick(name, category, reason) {
   const val = checkCultureValidation();
   if (val.status === "mismatch") { openMismatchModal(); return; }
@@ -2510,24 +2961,158 @@ function handleDrugClick(name, category, reason) {
   const existingIdx = state.cart.findIndex(c => c.name === name);
   if (existingIdx >= 0) {
     state.cart.splice(existingIdx, 1);
-    renderDrugs();
-    renderCart();
+    renderDrugs(); renderCart(); return;
+  }
+
+  // Stage 1: Check same-class conflict
+  const sc = checkSameClassConflict(name);
+  if (sc) {
+    state.pendingAction = { name, category, reason, specialComboNote: "", conflict: sc };
+    openSameClassModal(sc);
     return;
   }
 
-  // Check if Formal ID Consult is required (7 special agents)
+  // Stage 2: Check double anaerobic coverage
+  const an = checkDoubleAnaerobeConflict(name);
+  if (an) {
+    state.pendingAction = { name, category, reason, specialComboNote: "", anaerobeConflict: an };
+    openAnaerobeModal(an);
+    return;
+  }
+
+  proceedAddDrug(name, category, reason, "");
+}
+
+function openSameClassModal(sc) {
+  const head = document.getElementById("scModalHead");
+  const title = document.getElementById("scModalTitle");
+  const body = document.getElementById("scModalBody");
+  const foot = document.getElementById("scModalFoot");
+
+  if (sc.exception) {
+    head.className = "modal-head amber";
+    title.textContent = "⚠️ 同類型抗生素併用警示 — 偵測到特殊臨床適應症";
+    body.innerHTML = `
+      <p style="margin-bottom:8px;">您已選擇 <strong>${sc.existingDrug}</strong>，與新點選的 <strong>${sc.newDrug}</strong> 同屬於 <strong style="color:var(--red);">【${sc.familyLabel}】</strong>。</p>
+      <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:8px;">一般情況下系統不允許同類藥物重複開立，但此組合符合以下公認之<strong>特殊併用適應症</strong>：</p>
+      <div class="special-exc-box">
+        <div class="special-exc-title">⚡ ${sc.exception.title}</div>
+        <div class="special-exc-desc">${sc.exception.detail}</div>
+      </div>
+      <p style="font-size:12.5px; color:var(--text-muted);">請確認是否屬於此特殊用途，或直接以新藥取代原藥：</p>
+    `;
+    foot.innerHTML = `
+      <button class="btn btn-light" onclick="closeModal('sameClassModal')">取消（保留 ${sc.existingDrug}）</button>
+      <button class="btn btn-primary" onclick="replaceSameClassDrug()">🔄 以 ${sc.newDrug} 取代 ${sc.existingDrug}</button>
+      <button class="btn btn-amber" onclick="confirmSpecialSameClass()">✅ 確認屬此特殊併用適應症，保留兩藥</button>
+    `;
+  } else {
+    head.className = "modal-head danger";
+    title.textContent = "🚫 同類型抗生素重複開立 — 系統自動阻擋";
+    body.innerHTML = `
+      <p style="font-weight:700; color:var(--red); font-size:14.5px; margin-bottom:10px;">
+        無法同時開立兩支同類型抗生素！
+      </p>
+      <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:10px 12px; font-size:13px; color:#7f1d1d; margin-bottom:10px;">
+        <div><b>重複藥理分類：</b>${sc.familyLabel}</div>
+        <div style="margin-top:4px;"><b>處方車既有藥物：</b>${sc.existingDrug}</div>
+        <div style="margin-top:4px;"><b>本次點選藥物：</b>${sc.newDrug}</div>
+      </div>
+      <p style="font-size:12.5px; color:var(--text-muted);">
+        同類型藥物重複開立（且非核准之特殊協同療法，如 Cefazolin + Ertapenem、Ampicillin + Ceftriaxone 等）無額外殺菌效益，反而增加毒性與費用，系統已自動攔截。若欲更換藥物，請點選下方「取代」按鈕。
+      </p>
+    `;
+    foot.innerHTML = `
+      <button class="btn btn-light" onclick="closeModal('sameClassModal')">保留原藥（${sc.existingDrug}）</button>
+      <button class="btn btn-danger" onclick="replaceSameClassDrug()">🔄 以 ${sc.newDrug} 取代 ${sc.existingDrug}</button>
+    `;
+  }
+  openModal("sameClassModal");
+}
+
+function replaceSameClassDrug() {
+  const act = state.pendingAction;
+  if (!act || !act.conflict) return;
+  const toRemove = new Set(act.conflict.existingList || [act.conflict.existingDrug]);
+  state.cart = state.cart.filter(c => !toRemove.has(c.name));
+  closeModal("sameClassModal");
+
+  const an = checkDoubleAnaerobeConflict(act.name);
+  if (an) {
+    state.pendingAction = { name: act.name, category: act.category, reason: act.reason, specialComboNote: "", anaerobeConflict: an };
+    openAnaerobeModal(an);
+    return;
+  }
+  proceedAddDrug(act.name, act.category, act.reason, "");
+}
+
+function confirmSpecialSameClass() {
+  const act = state.pendingAction;
+  if (!act || !act.conflict || !act.conflict.exception) return;
+  const exc = act.conflict.exception;
+  const note = `特殊同類併用（${act.conflict.existingDrug} + ${act.name}）：${exc.title}`;
+  closeModal("sameClassModal");
+  proceedAddDrug(act.name, act.category, act.reason, note);
+}
+
+function openAnaerobeModal(an) {
+  const body = document.getElementById("anModalBody");
+  const foot = document.getElementById("anModalFoot");
+  body.innerHTML = `
+    <p style="margin-bottom:8px;"><strong>${an.broadDrug}</strong> 本身已具完整厭氧菌覆蓋力，通常<strong>不需要</strong>再額外併用 <strong>Metronidazole</strong>。</p>
+    <div class="special-exc-box">
+      <div class="special-exc-title">💡 少數合理併用例外（如符合可確認保留）</div>
+      <div class="special-exc-desc">
+        • 懷疑或確診<strong>阿米巴肝膿瘍</strong>（<i>Entamoeba histolytica</i>）<br>
+        • 合併<strong>困難梭菌感染 (CDI)</strong>（需特定考量時）<br>
+        • <strong>腦膿瘍</strong>需加強中樞厭氧菌 CSF 穿透度
+      </div>
+    </div>
+  `;
+  if (an.addingMetro) {
+    foot.innerHTML = `
+      <button class="btn btn-light" onclick="closeModal('anaerobeModal')">取消（不加開 Metronidazole）</button>
+      <button class="btn btn-amber" onclick="confirmDoubleAnaerobe()">✅ 具上述特殊例外，確認併用</button>
+    `;
+  } else {
+    foot.innerHTML = `
+      <button class="btn btn-light" onclick="closeModal('anaerobeModal')">取消</button>
+      <button class="btn btn-primary" onclick="dropMetroAndAddNew()">🔄 自動移除 Metronidazole，單開 ${an.broadDrug}</button>
+      <button class="btn btn-amber" onclick="confirmDoubleAnaerobe()">✅ 具特殊例外，兩藥併用</button>
+    `;
+  }
+  openModal("anaerobeModal");
+}
+
+function dropMetroAndAddNew() {
+  const act = state.pendingAction;
+  if (!act) return;
+  state.cart = state.cart.filter(c => c.name !== "Metronidazole");
+  closeModal("anaerobeModal");
+  proceedAddDrug(act.name, act.category, act.reason, "");
+}
+
+function confirmDoubleAnaerobe() {
+  const act = state.pendingAction;
+  if (!act) return;
+  closeModal("anaerobeModal");
+  proceedAddDrug(act.name, act.category, act.reason, "特殊例外雙重厭氧併用（如阿米巴/腦膿瘍/CDI）");
+}
+
+function proceedAddDrug(name, category, reason, specialComboNote) {
+  const renalKey = getEffectiveRenalKey();
   if (DRUGS[name] && DRUGS[name].consultRequired && category !== "notRec") {
-    state.pendingConsultDrug = name;
+    state.pendingConsultDrug = { name, specialComboNote };
     const d = DRUGS[name];
     document.getElementById("ccDrugName").textContent = name + (d.brand ? ` (${d.brand})` : "");
-    document.getElementById("ccDrugDose").textContent = "目前腎功能建議劑量：" + d.dose[state.renal];
-    document.getElementById("ccNote").value = "";
+    document.getElementById("ccDrugDose").textContent = "依目前腎功能/透析建議劑量：" + d.dose[renalKey];
+    document.getElementById("ccNote").value = specialComboNote ? specialComboNote : "";
     openModal("consultConfirmModal");
     return;
   }
 
   if (category === "notRec") {
-    state.pendingOverride = { name, reason };
+    state.pendingOverride = { name, reason, specialComboNote };
     document.getElementById("ovDrugName").textContent = name;
     document.getElementById("ovReason").textContent = "不建議原因：" + reason;
     document.getElementById("ovPresetReason").value = "";
@@ -2536,18 +3121,23 @@ function handleDrugClick(name, category, reason) {
     return;
   }
 
-  state.cart.push({ name, override: false, overrideReason: "", consultRequired: false, consultNote: "" });
-  renderDrugs();
-  renderCart();
+  state.cart.push({ name, override: false, overrideReason: "", consultRequired: false, consultNote: "", specialComboNote: specialComboNote || "" });
+  renderDrugs(); renderCart();
 }
 
 function confirmSendConsult() {
-  const name = state.pendingConsultDrug;
+  const p = state.pendingConsultDrug;
   const note = document.getElementById("ccNote").value.trim();
-  state.cart.push({ name, override: false, overrideReason: "", consultRequired: true, consultNote: note });
+  state.cart.push({
+    name: p.name,
+    override: false,
+    overrideReason: "",
+    consultRequired: true,
+    consultNote: note,
+    specialComboNote: p.specialComboNote || ""
+  });
   closeModal("consultConfirmModal");
-  renderDrugs();
-  renderCart();
+  renderDrugs(); renderCart();
 }
 
 function syncOverrideSelect() {
@@ -2563,23 +3153,21 @@ function confirmOverride() {
     override: true,
     overrideReason: txt,
     consultRequired: Boolean(DRUGS[state.pendingOverride.name] && DRUGS[state.pendingOverride.name].consultRequired),
-    consultNote: ""
+    consultNote: "",
+    specialComboNote: state.pendingOverride.specialComboNote || ""
   });
   closeModal("overrideModal");
-  renderDrugs();
-  renderCart();
+  renderDrugs(); renderCart();
 }
 
 function removeFromCart(name) {
   state.cart = state.cart.filter(c => c.name !== name);
-  renderDrugs();
-  renderCart();
+  renderDrugs(); renderCart();
 }
 
 function clearCart() {
   state.cart = [];
-  renderDrugs();
-  renderCart();
+  renderDrugs(); renderCart();
 }
 
 function openModal(id) { document.getElementById(id).classList.add("open"); }
@@ -2611,54 +3199,62 @@ function openSummaryModal() {
   const val = checkCultureValidation();
   if (val.status === "mismatch") { openMismatchModal(); return; }
 
-  const renalLabels = { normal: "正常 (GFR 75)", ckd: "CKD (GFR 25)", hd: "HD", cvvhd: "CVVHD", capd: "CAPD" };
+  const renalKey = getEffectiveRenalKey();
+  const renalText = getRenalSummaryText();
   const indSummary = buildIndicationSummaryText();
   const nhiSummary = getNHISummaryText();
+  const activeVasos = getActiveVasopressors();
+  const vasoLine = activeVasos.length
+    ? activeVasos.map(v => `${v.name}(${v.brand}) ${v.ml} mL/hr = ${v.primaryRate} (${v.secondaryRate})`).join("；")
+    : "無使用升壓／強心劑";
 
   let hasOverride = false;
   let newConsultCount = 0;
 
   const drugLines = state.cart.map((c, idx) => {
     const d = DRUGS[c.name];
-    const dose = d ? d.dose[state.renal] : "依標準劑量";
+    const dose = d ? d.dose[renalKey] : "依標準劑量";
     const dispName = d && d.brand ? `${c.name} (${d.brand})` : c.name;
 
+    const comboTag = c.specialComboNote ? `\n     [⚡ 特殊併用註記] ${c.specialComboNote}` : "";
     if (c.consultRequired) {
       newConsultCount++;
-      // Push to ID Consult Approval Inbox if not already pending for same drug
       state.consultQueue.unshift({
         id: "ID-" + Date.now().toString().slice(-5) + "-" + idx,
         drug: c.name,
         brand: d.brand || "",
         dose,
-        renal: renalLabels[state.renal],
+        renal: renalText,
+        scores: `SOFA ${state.pt.sofa} · APACHE II ${state.pt.apache} · CCI ${state.pt.cci}`,
         indSummary,
         nhiText: nhiSummary,
-        note: c.consultNote || "臨床開立申請，請感染科醫師確認是否同意執行。",
+        note: c.consultNote || (c.specialComboNote || "臨床開立申請，請感染科醫師確認是否同意執行。"),
         status: "pending",
         rejectReason: "",
         time: new Date().toLocaleTimeString("zh-TW", { hour12: false })
       });
-      return `  ${idx + 1}. ${dispName} — 建議劑量：${dose}\n     [📨 正式照會狀態] 已發送正式照會給感染科醫師，待確認後由藥局備藥傳送`;
+      return `  ${idx + 1}. ${dispName} — 建議劑量：${dose}${comboTag}\n     [📨 正式照會狀態] 已發送正式照會給感染科醫師，待確認後由藥局備藥傳送`;
     }
     if (c.override) {
       hasOverride = true;
-      return `  ${idx + 1}. ${dispName} — 建議劑量：${dose}\n     [⚠️ Soft-Stop 覆寫理由] ${c.overrideReason}\n     [審查狀態] 已自動觸發感染科審查`;
+      return `  ${idx + 1}. ${dispName} — 建議劑量：${dose}${comboTag}\n     [⚠️ Soft-Stop 覆寫理由] ${c.overrideReason}\n     [審查狀態] 已自動觸發感染科審查`;
     }
-    return `  ${idx + 1}. ${dispName} — 建議劑量：${dose} [🟢 符合指引，直接傳送藥局調劑]`;
+    return `  ${idx + 1}. ${dispName} — 建議劑量：${dose} [🟢 符合指引，藥局直接調劑]${comboTag}`;
   }).join("\n");
 
   updateInboxBadge();
 
-  const out = `【適應症導向抗生素處方紀錄 (IBP v3)】
-腎功能狀態：${renalLabels[state.renal]}
+  const out = `【適應症導向抗生素處方紀錄 (IBP v5)】
+病人參數：${state.pt.age}歲 ${state.pt.sex} · ${state.pt.weight} kg｜SOFA ${state.pt.sofa} · APACHE II ${state.pt.apache} · CCI ${state.pt.cci}
+升壓/強心劑：${vasoLine}
+腎功能/透析：${renalText}
 感染適應症：${indSummary}
 健保管制性適應症：${nhiSummary}
 ----------------------------------------
 已選處方藥品（共 ${state.cart.length} 項）：
 ${drugLines}
 ----------------------------------------
-處置狀態：${newConsultCount > 0 ? `已發送 ${newConsultCount} 筆正式感染科照會（請點下方「前往感染科審核端」體驗一鍵同意 ➔ 藥局備藥 ➔ 傳送護理站閉環）。` : (hasOverride ? "含不建議用藥覆寫，已觸發感染科審查。" : "全數綠色通關，藥局直接備藥調劑。")}`;
+處置狀態：${newConsultCount > 0 ? `已發送 ${newConsultCount} 筆正式感染科照會（待感染科確認同意後，藥局即啟動備藥並通知傳送）。` : (hasOverride ? "含不建議用藥覆寫，已觸發感染科審查。" : "全數綠色通關，藥局直接備藥調劑。")}`;
 
   document.getElementById("summaryText").textContent = out;
   document.getElementById("summaryOpenInboxBtn").style.display = newConsultCount > 0 ? "inline-block" : "none";
@@ -2685,7 +3281,7 @@ function approveConsult(id) {
 }
 
 function rejectConsult(id) {
-  const reason = prompt("請輸入退回／建議改藥理由（例如：建議先改用 Meropenem 或待藥敏確認）：", "建議先改用一般二線藥物，待最終藥敏報告再評估");
+  const reason = prompt("請輸入退回／建議改藥理由：", "建議先改用一般二線藥物，待最終藥敏報告再評估");
   if (reason === null) return;
   const item = state.consultQueue.find(x => x.id === id);
   if (item) { item.status = "rejected"; item.rejectReason = reason; }
@@ -2700,7 +3296,7 @@ function renderConsultInbox() {
       <div style="text-align:center; padding:28px 16px; color:var(--text-muted);">
         <div style="font-size:28px; margin-bottom:8px;">📭</div>
         <div style="font-weight:700; margin-bottom:5px;">目前尚無高度管制抗生素照會申請</div>
-        <div style="font-size:12.5px;">請點選任一項需照會之特殊藥品（Zavicefta / Zerbaxa / Cresemba / Fetroja / Recarbrio / Fidaxomicin / Emblaveo），送出醫囑後即可在此體驗「感染科一鍵同意 ➔ 藥局備藥 ➔ 傳送護理站」閉環。</div>
+        <div style="font-size:12.5px;">點選任一需照會特殊藥品（Zavicefta / Zerbaxa / Cresemba / Fetroja / Recarbrio / Fidaxomicin / Emblaveo）並送出醫囑後，即可在此體驗「感染科一鍵同意 ➔ 藥局備藥 ➔ 傳送護理站」。</div>
       </div>
     `;
     return;
@@ -2717,7 +3313,7 @@ function renderConsultInbox() {
             <strong style="font-size:15px; color:${isApp ? "var(--green)" : (isRej ? "var(--red)" : "var(--purple)")};">
               ${item.drug} ${item.brand ? `(${item.brand})` : ""}
             </strong>
-            <div style="font-size:11.5px; color:var(--text-light);">單號 ${item.id} · 申請時間 ${item.time} · 腎功能：${item.renal}</div>
+            <div style="font-size:11.5px; color:var(--text-light);">單號 ${item.id} · ${item.time} · ${item.scores}</div>
           </div>
           <span class="drug-class ${isApp ? "" : (isRej ? "red-tag" : "consult-tag")}" style="${isApp ? "background:#dcfce7;color:#166534;" : ""}">
             ${isApp ? "✅ 感染科已同意・藥局備藥中" : (isRej ? "❌ 已退回改藥" : "⏳ 待感染科醫師確認")}
@@ -2725,6 +3321,7 @@ function renderConsultInbox() {
         </div>
 
         <div style="font-size:12.5px; margin-top:8px; line-height:1.5;">
+          <div><b>腎功能/透析：</b>${item.renal}</div>
           <div><b>建議劑量：</b>${item.dose}</div>
           <div><b>診斷適應症：</b>${item.indSummary}</div>
           <div><b>健保申報項：</b>${item.nhiText}</div>
@@ -2744,7 +3341,7 @@ function renderConsultInbox() {
             <button class="btn btn-sm btn-outline-red" onclick="rejectConsult('${item.id}')">❌ 退回並建議改藥</button>
             <button class="btn btn-sm btn-green" onclick="approveConsult('${item.id}')">✅ 感染科同意執行（立即通知藥局備藥）</button>
           </div>
-        ` : (isApp ? `<div style="font-size:12px; font-weight:700; color:var(--green); text-align:right;">🚀 系統已自動發送備藥單至藥劑科，並通知傳送人員領藥送至護理站執行！</div>` : "")}
+        ` : (isApp ? `<div style="font-size:12px; font-weight:700; color:var(--green); text-align:right;">🚀 系統已自動通知藥劑科備藥，並派發傳送人員送至護理站執行！</div>` : "")}
       </div>
     `;
   }).join("");
@@ -2757,14 +3354,116 @@ function copySummary() {
 }
 
 // ================= RENDERING =================
-function initStaticControls() {
-  const rfList = document.getElementById("riskChecklist");
-  rfList.innerHTML = RISK_FACTORS.map(rf => `
-    <label class="check-item">
-      <input type="checkbox" id="rf_${rf.id}" onchange="toggleRisk('${rf.id}')">
-      <span>${rf.text}</span>
-    </label>
-  `).join("");
+function renderPatientDashboard() {
+  // Scores highlight
+  document.getElementById("sofaBox").className = "mini-field" + (state.pt.sofa >= 6 ? " warn" : "");
+  document.getElementById("apacheBox").className = "mini-field" + (state.pt.apache >= 15 ? " warn" : "");
+
+  // Vasopressors table (only rebuild values cleanly without losing focus if already rendered)
+  const tbody = document.getElementById("vasoTableBody");
+  const w = Math.max(20, Number(state.pt.weight) || 60);
+  if (tbody.children.length === 0) {
+    tbody.innerHTML = VASOPRESSORS.map(v => `
+      <tr id="vasoRow_${v.id}">
+        <td>
+          <div class="vaso-name">${v.name} <span style="font-weight:500;color:var(--text-light);">(${v.brand})</span></div>
+          <div class="vaso-conc">${v.concLabel}</div>
+        </td>
+        <td>
+          <input type="number" class="vaso-ml-input" id="vasoIn_${v.id}" value="${state.vasoMlHr[v.id]}" min="0" max="200" step="0.5" oninput="onVasoChange('${v.id}', this.value)">
+        </td>
+        <td class="vaso-calc" id="vasoOut_${v.id}">--</td>
+      </tr>
+    `).join("");
+  }
+
+  VASOPRESSORS.forEach(v => {
+    const ml = Number(state.vasoMlHr[v.id]) || 0;
+    const row = document.getElementById("vasoRow_" + v.id);
+    const out = document.getElementById("vasoOut_" + v.id);
+    row.className = ml > 0 ? "vaso-active" : "";
+    if (ml <= 0) {
+      out.innerHTML = `<span style="color:#94a3b8;font-weight:500;">0 (未啟用)</span>`;
+    } else if (v.unitType === "unit") {
+      const uHr = (ml * v.concPerMl).toFixed(2);
+      const uMin = ((ml * v.concPerMl) / 60).toFixed(3);
+      out.innerHTML = `${uHr} U/hr<div class="vaso-sub">(${uMin} U/min)</div>`;
+    } else {
+      const mcgKgHr = ((ml * v.concPerMl) / w).toFixed(2);
+      const mcgKgMin = ((ml * v.concPerMl) / w / 60).toFixed(3);
+      out.innerHTML = `${mcgKgHr} mcg/kg/hr<div class="vaso-sub">(${mcgKgMin} mcg/kg/min)</div>`;
+    }
+  });
+
+  const activeVasos = getActiveVasopressors();
+  const hint = document.getElementById("vasoStatusHint");
+  if (activeVasos.length > 0) {
+    hint.innerHTML = `<span style="color:var(--red); font-weight:700;">⚠️ 偵測到幫浦輸注中（${activeVasos.map(x => `${x.brand} ${x.primaryRate}`).join("、")}）${hasActivePressor() ? " — 已自動連動臨床嚴重度為重症" : ""}</span>`;
+  } else {
+    hint.textContent = "目前無升壓／強心劑輸注（於上方輸入 mL/hr 可即時依體重換算 mcg/kg/hr）。";
+  }
+
+  // Renal & Dialysis
+  const crcl = calcCrCl();
+  document.getElementById("crclVal").textContent = `${crcl} mL/min` + (crcl < 50 ? " (腎功能不全)" : " (正常)");
+  document.getElementById("crclBox").className = "crcl-display" + (crcl < 50 ? " warn" : "");
+  document.getElementById("nonDialysisRow").style.opacity = state.isDialysis ? "0.45" : "1";
+
+  const dialChk = document.getElementById("isDialysisCheck");
+  dialChk.checked = state.isDialysis;
+  document.getElementById("dialysisToggleLabel").className = "dialysis-toggle" + (state.isDialysis ? " active" : "");
+  document.getElementById("dialysisPanel").style.display = state.isDialysis ? "block" : "none";
+
+  document.getElementById("dialIhd").className = "pill-btn" + (state.dialysisMode === "hd" ? " active" : "");
+  document.getElementById("dialCrrt").className = "pill-btn" + (state.dialysisMode === "cvvhd" ? " active" : "");
+  document.getElementById("dialCapd").className = "pill-btn" + (state.dialysisMode === "capd" ? " active" : "");
+  document.getElementById("crrtFlowBox").style.display = (state.isDialysis && state.dialysisMode === "cvvhd") ? "block" : "none";
+
+  if (state.isDialysis && state.dialysisMode === "cvvhd") {
+    const flowKg = (state.crrtFlowMlHr / w).toFixed(1);
+    document.getElementById("crrtFlowCalc").textContent = `換算實質廢液劑量：${flowKg} mL/kg/hr` + (Number(flowKg) >= 30 ? "（高流速，建議採上限劑量）" : "（標準 CRRT 流速）");
+  }
+
+  // Auto-fetched Safety rows
+  const s = state.safety;
+  document.getElementById("rowBlAllergy").className = "auto-row" + (s.blAllergy !== "none" ? " flagged" : "");
+  document.getElementById("blNone").className = "pill-btn" + (s.blAllergy === "none" ? " active" : "");
+  document.getElementById("blMild").className = "pill-btn" + (s.blAllergy === "mild" ? " active-warn" : "");
+  document.getElementById("blSevere").className = "pill-btn" + (s.blAllergy === "severe" ? " active-warn" : "");
+
+  const setToggleRow = (rowId, btnId, active, txtOn, txtOff) => {
+    document.getElementById(rowId).className = "auto-row" + (active ? " flagged" : "");
+    const btn = document.getElementById(btnId);
+    btn.className = "pill-btn" + (active ? " active-warn" : "");
+    btn.textContent = active ? txtOn : txtOff;
+  };
+  setToggleRow("rowPregnant", "btnPregnant", s.pregnant, "有（已自動標記）", "無");
+  setToggleRow("rowSeizure", "btnSeizure", s.seizure, "有癲癇史", "無");
+  setToggleRow("rowQt", "btnQt", s.qt, "延長 (QTc 510ms)", "正常 (420ms)");
+  setToggleRow("rowLiver", "btnLiverAbn", s.liverAbn, "異常 (180/210/Bil 4.2)", "正常 (19/17/0.8)");
+  setToggleRow("rowCoag", "btnCoagAbn", s.coagAbn, "延長 (INR 2.35)", "正常 (1.02)");
+  setToggleRow("rowNephro", "btnNephroRisk", s.nephroRisk, "有併用腎毒藥", "無");
+
+  // Auto-fetched Risk Factors checklist
+  document.getElementById("riskChecklist").innerHTML = RISK_FACTORS.map(rf => {
+    const chk = state.risks.has(rf.id);
+    return `
+      <label class="check-item ${chk ? "checked-risk" : ""}">
+        <span class="check-item-left">
+          <input type="checkbox" ${chk ? "checked" : ""} onchange="toggleRisk('${rf.id}')">
+          <span>${rf.text}</span>
+        </span>
+        <span class="src-tag">${rf.src}</span>
+      </label>
+    `;
+  }).join("");
+
+  // Severity UI
+  document.getElementById("sevMild").className = "seg-btn" + (state.severity === "mild" ? " active" : "");
+  document.getElementById("sevSevere").className = "seg-btn" + (state.severity === "severe" ? " active-red" : "");
+  document.getElementById("sevAutoBadge").textContent = state.severityManual
+    ? "醫師手動覆核"
+    : (state.severity === "severe" ? "⚡ 依分數/升壓劑自動判重症" : "⚡ 依分數自動判輕中度");
 }
 
 function renderSecondarySelect() {
@@ -2773,9 +3472,7 @@ function renderSecondarySelect() {
   BAC_CATEGORIES.forEach(cat => {
     html += `<optgroup label="${cat.num}. ${cat.name}">`;
     cat.items.forEach(it => {
-      if (it.id !== state.bacSite) {
-        html += `<option value="${it.id}" ${state.secondarySite === it.id ? "selected" : ""}>${it.name}</option>`;
-      }
+      if (it.id !== state.bacSite) html += `<option value="${it.id}" ${state.secondarySite === it.id ? "selected" : ""}>${it.name}</option>`;
     });
     html += `</optgroup>`;
   });
@@ -2821,18 +3518,18 @@ function renderInferredTierAndNHI() {
   const tier = getInferredTier();
   const tNote = document.getElementById("inferredTierNote");
   const tDesc = {
-    community: "系統自動推估風險層級：🟢 社區型 (Community-acquired) — 未勾選院內/抗藥風險因子",
-    hospital: "系統自動推估風險層級：🟡 院內 / 醫療照護相關 (Hospital-acquired) — 已開放抗綠膿桿菌藥品池",
-    advanced: "系統自動推估風險層級：🟣 高度抗藥風險 (Advanced MDRO) — 已開放後線與感染科照會新藥"
+    community: "HIS 風險層級推估：🟢 社區型 (Community-acquired)",
+    hospital: "HIS 風險層級推估：🟡 院內 / 醫療照護相關 (Hospital-acquired)",
+    advanced: "HIS 風險層級推估：🟣 高度抗藥風險 (Advanced MDRO)",
+    fungal: "目前為抗黴菌評估模式"
   };
-  if (state.pathogen === "bacteria") tNote.textContent = tDesc[tier];
+  tNote.textContent = tDesc[tier];
 
-  // NHI Grid
   const auto = getAutoNHI();
   const activeSet = getActiveNHISet();
   document.getElementById("nhiAutoReason").textContent = state.nhiManual
     ? "已手動調整健保適應症（重選診斷或風險將恢復自動帶入）"
-    : "自動推估依據：" + auto.reasons.join("；");
+    : "自動帶入依據：" + auto.reasons.join("；");
 
   document.getElementById("nhiGrid").innerHTML = NHI_OPTIONS.map(o => {
     const checked = activeSet.has(o.id);
@@ -2900,13 +3597,13 @@ function renderGatePanel() {
 
   const val = checkCultureValidation();
   const canReveal = val.status !== "mismatch" && val.status !== "empty";
-  const renalLabels = { normal: "正常 (GFR 75)", ckd: "CKD (GFR 25)", hd: "HD", cvvhd: "CVVHD", capd: "CAPD" };
+  const activeVasos = getActiveVasopressors();
 
   const activeSafety = [];
-  if (state.renal !== "normal" || state.safety.nephroRisk) activeSafety.push("高腎毒/腎衰");
+  if (getEffectiveRenalKey() !== "normal" || state.safety.nephroRisk) activeSafety.push("腎功能異常/高腎毒");
   if (state.safety.liverAbn) activeSafety.push("肝異常/黃疸");
   if (state.safety.coagAbn) activeSafety.push("INR延長");
-  if (state.safety.blAllergy !== "none") activeSafety.push(state.safety.blAllergy === "severe" ? "嚴重BL過敏" : "輕微BL皮疹");
+  if (state.safety.blAllergy !== "none") activeSafety.push(state.safety.blAllergy === "severe" ? "嚴重BL過敏" : "非嚴重BL皮疹");
   if (state.safety.pregnant) activeSafety.push("懷孕/哺乳");
   if (state.safety.seizure) activeSafety.push("癲癇史");
   if (state.safety.qt) activeSafety.push("QT延長");
@@ -2922,12 +3619,20 @@ function renderGatePanel() {
 
   gate.innerHTML = `
     <div class="gate-card">
-      <div class="gate-title">📋 步驟檢核：請確認左側適應症與病人條件</div>
-      <p class="gate-sub">依 <strong>適應症導向處方（IBP）</strong> 原則，系統會先鎖定您的臨床評估條件，按下下方按鈕後才動態產生分級排序之建議抗生素清單。</p>
+      <div class="gate-title">📋 適應症與 HIS 臨床資料檢核</div>
+      <p class="gate-sub">確認左側 HIS 自動帶入之病人資料（評分、升壓劑流速、CrCl/透析、過敏與抗藥風險）及本次處方適應症後，點擊下方按鈕產生建議清單。</p>
 
       <div class="checklist-summary">
+        <div class="chk-tile ${state.severity === "severe" ? "err" : "ok"}">
+          <div class="lbl">臨床評分與升壓劑（HIS 帶入）</div>
+          <div class="val">SOFA ${state.pt.sofa} · APACHE II ${state.pt.apache} · CCI ${state.pt.cci}<br>${activeVasos.length ? activeVasos.map(v => `${v.brand} ${v.primaryRate}`).join(" / ") : "無升壓劑輸注"}</div>
+        </div>
+        <div class="chk-tile ${getEffectiveRenalKey() !== "normal" ? "warn" : "ok"}">
+          <div class="lbl">腎功能 / 透析狀態（HIS 帶入）</div>
+          <div class="val">${getRenalSummaryText()}</div>
+        </div>
         <div class="chk-tile ok">
-          <div class="lbl">使用目的與診斷部位</div>
+          <div class="lbl">本次處方適應症</div>
           <div class="val">${buildIndicationSummaryText()}</div>
         </div>
         <div class="chk-tile ${cultCls}">
@@ -2935,8 +3640,8 @@ function renderGatePanel() {
           <div class="val">${cultStatusTxt}</div>
         </div>
         <div class="chk-tile ${activeSafety.length ? "warn" : "ok"}">
-          <div class="lbl">腎功能與用藥安全體質</div>
-          <div class="val">${renalLabels[state.renal]}${activeSafety.length ? "｜" + activeSafety.join("、") : "（無額外禁忌）"}</div>
+          <div class="lbl">HIS 安全體質自動帶入</div>
+          <div class="val">${activeSafety.length ? activeSafety.join("、") : "無特殊過敏或禁忌"}</div>
         </div>
         <div class="chk-tile ok">
           <div class="lbl">健保管制性適應症（自動帶入）</div>
@@ -2973,13 +3678,13 @@ function renderBanner() {
     badges.push(val.status === "partial" ? "經驗性(併參考培養)" : ({ empirical: "Empirical", preemptive: "Preemptive", targeted: "Targeted" }[state.strategy]));
     if (state.pathogen === "bacteria") {
       badges.push({ community: "社區型", hospital: "院內/照護", advanced: "高度抗藥 MDRO" }[getInferredTier()]);
-      badges.push(state.severity === "severe" ? "🔥 重症/休克" : "輕中度");
+      badges.push(`SOFA ${state.pt.sofa} · APACHE ${state.pt.apache}`);
     }
   }
   el.innerHTML = `
     <div>
       <h2>${buildIndicationSummaryText()}</h2>
-      <p>健保管制性適應症：${getNHISummaryText()}</p>
+      <p>${getRenalSummaryText()} ｜ 健保適應症：${getNHISummaryText()}</p>
     </div>
     <div class="context-badges">
       ${badges.map(b => `<span class="c-badge">${b}</span>`).join("")}
@@ -2991,6 +3696,8 @@ function buildDrugCard(name, category, notRecReason, rankNote) {
   const d = DRUGS[name] || { cls: "Antibiotic", pearl: "", dose: { normal: "標準劑量", ckd: "依腎功能調整", hd: "依 HD 調整", cvvhd: "依 CRRT 調整", capd: "依 CAPD 調整" } };
   const isSelected = state.cart.some(c => c.name === name);
   const isConsult = category === "consult";
+  const renalKey = getEffectiveRenalKey();
+  const sc = !isSelected ? checkSameClassConflict(name) : null;
 
   let classes = "drug-card";
   if (isSelected) classes += " selected";
@@ -2998,6 +3705,7 @@ function buildDrugCard(name, category, notRecReason, rankNote) {
   if (category === "rec" && rankNote && rankNote.dir === "up") classes += " boosted";
   if (category === "notRec") classes += " notrec";
   if (isConsult) classes += " consult-card";
+  if (sc) classes += sc.exception ? " same-class-special" : " same-class-blocked";
 
   let tagHtml = `<span class="drug-class">${d.cls}</span>`;
   if (isConsult) tagHtml = `<span class="drug-class consult-tag">📨 需照會感染科</span>`;
@@ -3005,10 +3713,20 @@ function buildDrugCard(name, category, notRecReason, rankNote) {
   else if (rankNote && rankNote.dir === "up") tagHtml = `<span class="drug-class boost-tag">⭐ 優先推薦</span>`;
   else if (d.caution) tagHtml = `<span class="drug-class caution-tag">🟡 次選 / 注意</span>`;
 
-  const doseStr = d.dose[state.renal] || d.dose.normal;
+  let scPill = "";
+  if (sc) {
+    if (sc.exception) {
+      scPill = `<div class="same-class-pill special">⚡ 與 ${sc.existingDrug} 同類 · 具特殊併用適應症</div>`;
+    } else {
+      scPill = `<div class="same-class-pill block">🚫 與 ${sc.existingDrug} 同類（點擊阻擋／可取代）</div>`;
+    }
+  }
+
+  const doseStr = d.dose[renalKey] || d.dose.normal;
   const escapedReason = (notRecReason || "").replace(/'/g, "\\'");
   let footerRight = isSelected ? "✓ 已加入處方車" : (isConsult ? "📨 點擊發送正式照會" : "+ 點擊選擇");
-  if (category === "notRec" && !isSelected) footerRight = "⚠️ 點擊可覆寫";
+  if (!isSelected && sc) footerRight = sc.exception ? "⚡ 檢視特殊併用" : "🚫 同類阻擋 / 取代";
+  else if (category === "notRec" && !isSelected) footerRight = "⚠️ 點擊可覆寫";
 
   return `
     <div class="${classes}" onclick="handleDrugClick('${name}', '${category}', '${escapedReason}')">
@@ -3020,6 +3738,7 @@ function buildDrugCard(name, category, notRecReason, rankNote) {
           </div>
           ${tagHtml}
         </div>
+        ${scPill}
         ${rankNote ? `<div class="rank-pill ${rankNote.dir}">${rankNote.text}</div>` : ""}
         <div class="drug-dose" style="margin-top:6px;">劑量參考：${doseStr}</div>
         ${d.pearl ? `<div class="drug-pearl" style="margin-top:5px;">${d.pearl}</div>` : ""}
@@ -3099,7 +3818,7 @@ function renderDrugs() {
     html += `
       <div class="tier-section">
         <div class="tier-header consult">
-          <span>📨 高度管制／特殊抗微生物製劑（不鎖帳號，點選即發送感染科正式照會 ➔ 同意後藥局備藥）</span>
+          <span>📨 高度管制／特殊抗微生物製劑（點選即發送感染科正式照會 ➔ 同意後藥局備藥）</span>
           <span>${consultFiltered.length} 項</span>
         </div>
         <div class="drug-grid">${consultFiltered.map(n => buildDrugCard(n, "consult", "", rankNotes[n])).join("")}</div>
@@ -3131,18 +3850,20 @@ function renderCart() {
   document.getElementById("submitOrderBtn").disabled = state.cart.length === 0 || val.status === "mismatch";
   const wrap = document.getElementById("cartChips");
   if (state.cart.length === 0) {
-    wrap.innerHTML = `<span style="font-size:12.5px; color:#94a3b8;">${state.revealed ? "尚未選擇藥品，請點擊上方藥品卡片..." : "請先完成左側適應症並點擊「產生建議抗生素清單」..."}</span>`;
+    wrap.innerHTML = `<span style="font-size:12.5px; color:#94a3b8;">${state.revealed ? "尚未選擇藥品，請點擊上方藥品卡片..." : "請先確認左側適應症並點擊「產生建議抗生素清單」..."}</span>`;
     return;
   }
   wrap.innerHTML = state.cart.map(c => `
-    <span class="cart-chip ${c.consultRequired ? "consult" : (c.override ? "override" : "")}">
-      ${c.consultRequired ? "📨 " : (c.override ? "⚠️ " : "🟢 ")}${c.name}
+    <span class="cart-chip ${c.consultRequired ? "consult" : (c.override ? "override" : (c.specialComboNote ? "special-combo" : ""))}">
+      ${c.consultRequired ? "📨 " : (c.override ? "⚠️ " : (c.specialComboNote ? "⚡ " : "🟢 "))}${c.name}
       <button title="移除" onclick="removeFromCart('${c.name}')">×</button>
     </span>
   `).join("");
 }
 
 function render() {
+  autoEvaluateSeverity();
+  renderPatientDashboard();
   const tier = getInferredTier();
   document.getElementById("aspirationToggleWrap").style.display =
     (state.purpose === "therapeutic" && state.pathogen === "bacteria" && state.bacSite === "pneumonia" && tier === "community")
@@ -3160,8 +3881,6 @@ function render() {
 }
 
 // Init
-initStaticControls();
-syncSafetyUI();
 setPathogen("bacteria");
 </script>
 </body>
