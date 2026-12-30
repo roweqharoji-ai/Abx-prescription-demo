@@ -1,9 +1,206 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
+<!--
+================================================================================
+  HOSPITAL IT & AI CODING ASSISTANT ARCHITECTURE SPECIFICATION (IBP v7)
+================================================================================
+  Target Audience : Hospital IT Department & AI-Assisted Engineering Teams
+  Clinical Purpose: Indication-Based Prescribing (IBP) for Antimicrobials in HIS
+
+  HOW TO READ THIS PROTOTYPE (FOR AI & ENGINEERS):
+  1. Machine-Readable Full Spec: See <script type="application/json" id="his-ibp-system-spec">
+     inside <head> for exact HIS data contracts, conditional UI visibility rules,
+     ranking algorithms, same-class conflict rules, and closed-loop approval flows.
+  2. Clean Clinical UI Principle (Zero-Clutter Default):
+     - Vasopressors / Inotropes: RENDER ONLY WHEN ACTIVE (mL/hr > 0). Hidden when unused.
+     - Dialysis Status: Auto-detect from HIS dialysis procedure orders & nursing records
+       (including CRRT effluent flow), then present clinician verification ("醫師覆核").
+       If non-dialysis, auto-calculate Cockcroft-Gault CrCl from SCr/Age/Sex/Weight.
+     - Safety Constitution & Abnormal Labs (Allergy, Pregnancy, Seizure, QTc, LFT, INR,
+       Nephrotoxic co-meds): RENDER ONLY ABNORMAL FLAGS. When normal, show a single-line
+       green pass summary.
+     - MDRO Background Risks: Auto-populated from HIS (15d abx, 1y admit, LTCF, chemo/
+       immunosuppression, lines/ESRD, MDRO carriage). Show compact summary by default;
+       expandable only when clinician clicks "核對／補充病史".
+  3. Two-Page Workflow:
+     - Page 1: HIS Auto-Fetched Patient Dashboard (Left) + Physician Indication Form (Right)
+     - Page 2: Full-width Prioritized Antibiotic Selection
+               (🥇 最推薦 #1 | 🥈 次推薦 #2 | 🟢 可使用 #3+ | 📨 ID照會新藥 | 🔴 不建議)
+  4. Demo / IT Simulation Controls:
+     - Hidden inside the top-right "⚙️ HIS 模擬資料 / IT 規格" modal so the human-facing
+       clinical screen stays clean while IT/clinicians can test any HIS abnormal payload
+       or copy the full JSON specification for AI code generation.
+================================================================================
+-->
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>適應症導向抗生素處方系統 (IBP) v6 — 分頁式 HIS 原型</title>
+<title>適應症導向抗生素處方系統 (IBP) v7 — HIS 整合規格原型</title>
+<script type="application/json" id="his-ibp-system-spec">
+{
+  "spec_version": "IBP-HIS-Spec-v7.0",
+  "system_name": "適應症導向抗生素處方系統 (Indication-Based Prescribing, IBP)",
+  "purpose": "提供醫院資訊室與 AI 開發工具之完整功能原型與規格藍圖。採用『先確認 HIS 自動帶入之病人資料與處方適應症（第一頁）→ 再呈現優先順序排序之抗生素選擇清單（下一頁）』兩頁式流程。",
+  "core_ui_principles": {
+    "clean_human_ui": "所有正常或未啟用之臨床項目預設隱藏或摺疊為單行綠燈摘要，避免資訊疲勞；僅在有異常檢驗、啟用中升壓劑、偵測到透析或過敏禁忌時動態展開警示。",
+    "two_page_wizard": {
+      "page_1": "左側呈現 HIS 自動擷取之病人臨床資料（評分、生命徵象與啟用中之升壓劑、腎功能/透析自動偵測與覆核、異常安全體質、抗藥風險）；右側供醫師填寫本次處方適應症、治療策略、感染部位、嚴重度與健保申報項目；底部為檢核摘要與『下一頁』進入選藥。",
+      "page_2": "全寬顯示優先推薦專區（🥇 最推薦 第1順位、🥈 次推薦 第2順位）、🟢 可使用（第3順位及之後）、📨 高度管制需照會感染科藥物、🔴 不建議使用（Soft Stop 覆寫）；底部為處方車與送出醫囑。"
+    }
+  },
+  "his_data_contracts": {
+    "demographics_and_scores": {
+      "source": "HIS 病歷主檔 / ICU 資訊系統",
+      "fields": [
+        "age (歲)",
+        "sex (M/F)",
+        "weight_kg",
+        "sofa_score",
+        "apache_ii",
+        "cci_score"
+      ],
+      "auto_severity_rule": "SOFA >= 6 OR APACHE II >= 15 OR 任一升壓劑流速 > 0 mL/hr => 自動評估為『重症/敗血性休克』，醫師可覆核覆寫。"
+    },
+    "vitals_and_vasopressors": {
+      "source": "護理紀錄 / 輸液幫浦 (Smart Pump / MAR)",
+      "conditional_display_rule": "STRICT: 僅當該升壓/強心劑實際流速 > 0 mL/hr 時才於畫面呈現；若全部皆為 0，隱藏升壓劑表格。",
+      "supported_agents_standard_conc": [
+        {
+          "drug": "Norepinephrine (Levophed)",
+          "conc": "8 mg / 250 mL (32 mcg/mL)",
+          "formula": "(mL/hr * 32) / weight_kg = mcg/kg/hr (除以60得 mcg/kg/min)",
+          "triggers_shock_severity": true
+        },
+        {
+          "drug": "Vasopressin (Pitressin)",
+          "conc": "20 U / 50 mL (0.4 U/mL)",
+          "formula": "mL/hr * 0.4 = U/hr (除以60得 U/min)",
+          "triggers_shock_severity": true
+        },
+        {
+          "drug": "Epinephrine (Bosmin)",
+          "conc": "4 mg / 250 mL (16 mcg/mL)",
+          "formula": "(mL/hr * 16) / weight_kg = mcg/kg/hr",
+          "triggers_shock_severity": true
+        },
+        {
+          "drug": "Dopamine",
+          "conc": "400 mg / 250 mL (1600 mcg/mL)",
+          "formula": "(mL/hr * 1600) / weight_kg = mcg/kg/hr",
+          "triggers_shock_severity": true
+        },
+        {
+          "drug": "Dobutamine",
+          "conc": "250 mg / 250 mL (1000 mcg/mL)",
+          "formula": "(mL/hr * 1000) / weight_kg = mcg/kg/hr",
+          "triggers_shock_severity": false
+        }
+      ]
+    },
+    "renal_and_dialysis_verification": {
+      "sources": [
+        "檢驗系統最新 Serum Creatinine (SCr)",
+        "HIS 洗腎處置醫囑 (Hemodialysis / CRRT / PD order codes)",
+        "透析護理紀錄 (iHD / CVVHDF / CVVHD / CAPD 及 CRRT 總廢液流速 Effluent mL/hr)"
+      ],
+      "workflow": [
+        "Step 1 (HIS Auto-Detect): 檢查近 7 日是否開立洗腎處置醫囑或存在透析護理紀錄。",
+        "Step 2 (Clinician Verification): 若 HIS 偵測到洗腎記錄，顯示來源與模式（含 CRRT mL/hr 及換算 mL/kg/hr）並請醫師覆核確認『洗腎中』或『已停洗腎』；若 HIS 未偵測到洗腎，預設為『非洗腎』並以 Cockcroft-Gault 自動計算 CrCl，同時保留醫師手動覆核改標記為洗腎中（例如他院規則洗腎尚未開單）。",
+        "Step 3 (Dose Linkage): 覆核後之腎功能模式（Normal / CKD CrCl<50 / iHD / CRRT / CAPD）即時連動第二頁每支藥品劑量；CRRT 廢液流速 >= 30 mL/kg/hr 額外跳出高清除率上限劑量提醒。"
+      ]
+    },
+    "safety_constitution_and_abnormal_labs": {
+      "conditional_display_rule": "STRICT: 有異常才呈現警告卡片！若全數正常僅顯示單行綠燈摘要（無異常）。",
+      "auto_fetched_items": [
+        {
+          "item": "Beta-lactam 過敏史",
+          "source": "HIS 過敏檔",
+          "levels": [
+            "none",
+            "mild (非嚴重皮疹)",
+            "severe (休克/SCAR)"
+          ],
+          "effect": "mild => Penicillin 降順位保留頭孢；severe => Penicillin/頭孢/Carbapenem 移入不建議（保留單環 Aztreonam-avibactam）"
+        },
+        {
+          "item": "懷孕 / 哺乳",
+          "source": "病歷主檔 / β-hCG",
+          "effect": "FQ、Tetracyclines/Tigecycline、Aminoglycosides、TMP-SMX、Azoles、Flucytosine 移入不建議；推升 Azithromycin / L-AmB"
+        },
+        {
+          "item": "癲癇病史",
+          "source": "ICD 診斷碼 / 抗癲癇藥歷",
+          "effect": "Imipenem、Cefepime、Recarbrio 降順位；推升 Meropenem"
+        },
+        {
+          "item": "QT 間期延長",
+          "source": "ECG 報告 (QTc)",
+          "effect": "FQ、Azithromycin、Voriconazole/Posaconazole/Fluconazole 降順位；黴菌推升縮短 QT 之 Isavuconazole"
+        },
+        {
+          "item": "肝功能異常 / 黃疸",
+          "source": "檢驗 AST/ALT/Bil-T",
+          "effect": "Moxifloxacin、Tigecycline、Ceftriaxone、Voriconazole、Caspofungin 降順位；推升腎代謝 Cefotaxime"
+        },
+        {
+          "item": "凝血功能異常 (PT/INR 延長)",
+          "source": "檢驗 PT/INR",
+          "effect": "Cefo-Sulb 降順位並提醒評估補充 Vitamin K"
+        },
+        {
+          "item": "併用高腎毒藥物 / 腎功能不全",
+          "source": "住院醫囑 + CrCl/透析",
+          "effect": "Vancomycin、Aminoglycosides、傳統 AmB、TMP-SMX、非 UTI Colistin 降順位；Cefepime 亮神經毒警語、Voriconazole 提示改 PO"
+        }
+      ]
+    },
+    "mdro_background_risks": {
+      "source": "HIS 15日藥歷 / 1年住院轉診檔 / 照護機構檔 / 化放療醫囑檔 / 管路ICD檔 / 感管微檢檔",
+      "conditional_display_rule": "預設僅以精簡標籤顯示 HIS 抓到之風險因子與推估層級（社區型 / 院內照護 / 高度抗藥 MDRO）；點擊『核對／補充病史』才展開完整勾選清單。",
+      "tier_inference": "含 CRE/CRAB/DTR-PsA/VRE 帶原 => Advanced；含任一院內/照護/近期用藥/免疫/洗腎因子 => Hospital；皆無 => Community。"
+    }
+  },
+  "prescribing_and_stewardship_rules": {
+    "strategy_by_pathogen": "細菌僅『經驗性 / 針對性』；黴菌具『經驗性 / 搶先性 (GM/BDG/影像) / 針對性』。",
+    "targeted_culture_validation": {
+      "single_site_mismatch": "HARD BLOCK：培養結果不符合診斷時阻擋繼續選藥與送出，提示改選經驗性、改選對應培養、或加列合併診斷。",
+      "dual_site_partial_match": "雙重感染（主+次診斷）若培養僅吻合其一，不阻擋，自動將整體策略轉為『經驗性（併參考已選培養）』並套用雙部位 PK/PD 防呆聯集。"
+    },
+    "priority_labeling": {
+      "rank_1": "🥇 最推薦 (第 1 順位)",
+      "rank_2": "🥈 次推薦 (第 2 順位)",
+      "rank_3_plus": "🟢 可使用 (第 3 順位起)"
+    },
+    "severity_ranking_decoupling": "背景風險因子決定藥品池（Community/Hospital/Advanced）；嚴重度（SOFA/APACHE II/CURB-65/升壓劑）決定池內排序（如重症 CAP 推升 Beta-lactam + 呼吸 FQ/Macrolide/Doxycycline；院內重症推升 Meropenem 至第 1 順位）。",
+    "same_class_duplicate_block": {
+      "rule": "同一藥理分類（Beta-lactam / Quinolone / Tetracycline-Glycylcycline / Glycopeptide / Aminoglycoside / Polymyxin / Echinocandin / Triazole / Polyene）預設自動阻擋並提供一鍵取代；嚴禁同類 3 支並開。",
+      "special_exceptions_count": 14,
+      "examples": [
+        "Cefazolin (or Oxacillin) + Ertapenem: persistent MSSA bacteremia salvage",
+        "Ampicillin + Ceftriaxone (or Cefotaxime/Ceftazidime/Cefepime): E. faecalis IE / Listeria meningitis",
+        "Ertapenem + Meropenem (or Imipenem): KPC-CRE double-carbapenem salvage",
+        "Ampi-Sulb + Meropenem / Cefiderocol / Cefepime: CRAB high-dose sulbactam combo",
+        "Polymyxin B/E + Inhaled Polymyxin E: severe CRAB/MDR-PsA pneumonia",
+        "PO Vancomycin (CDI) + IV Teicoplanin (systemic MRSA)"
+      ]
+    },
+    "double_anaerobe_warning": "已涵蓋厭氧菌之廣效藥物（Pip-Taz / Carbapenems / Ampi-Sulb / Amo-Clav / Cefoxitin / Flomoxef / Tigecycline）與 Metronidazole 併用時跳出 Soft Warning，僅阿米巴肝膿瘍／腦膿瘍／特定 CDI 確認保留。",
+    "formal_id_consult_closed_loop": {
+      "agents": [
+        "Ceftazidime-avibactam (Zavicefta)",
+        "Ceftolozane-tazobactam (Zerbaxa)",
+        "Isavuconazole (Cresemba)",
+        "Cefiderocol (Fetroja)",
+        "Imipenem-relebactam (Recarbrio)",
+        "Fidaxomicin (Dificid)",
+        "Aztreonam-avibactam (Emblaveo)"
+      ],
+      "workflow": "不鎖開立帳號；點選後詢問『是否發送正式照會給感染科醫師詢問是否執行此抗生素？』➔ 感染科醫師端按下『同意執行』➔ 自動通知藥劑科備藥並通知傳送人員送至護理站執行。"
+    },
+    "nhi_indication_auto_mapping": "自動依嚴重度與背景因子預勾健保管制性適應症（1. 複雜性感染 [預設保底] / 2. 嚴重敗血症 / 3. 困難治療照護處置 / 4. 免疫不全），醫師可核對微調。"
+  }
+}
+</script>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -1062,12 +1259,201 @@
     color: #cbd5e1;
   }
 
+
+  /* ===== v7 CLEAN CLINICAL UI + HIS AUTO-DETECT / VERIFY + IT SIMULATOR ===== */
+  .it-sim-btn {
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.14s;
+  }
+  .it-sim-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .subtle-link-btn {
+    border: 1px solid var(--border-strong);
+    background: #fff;
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.13s;
+  }
+  .subtle-link-btn:hover {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+  }
+
+  .clean-ok-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--green-bg);
+    border: 1px solid var(--green-border);
+    color: #14532d;
+    border-radius: 7px;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .clean-warn-card {
+    background: var(--red-bg);
+    border: 1.5px solid var(--red-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .clean-warn-card:last-child { margin-bottom: 0; }
+  .clean-warn-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+    color: var(--red);
+  }
+  .clean-warn-impact {
+    font-size: 11px;
+    color: #7f1d1d;
+    margin-top: 3px;
+  }
+  .clean-warn-card.amber-flag {
+    background: var(--amber-bg);
+    border-color: var(--amber-border);
+  }
+  .clean-warn-card.amber-flag .clean-warn-head { color: var(--amber); }
+  .clean-warn-card.amber-flag .clean-warn-impact { color: #78350f; }
+
+  /* Dialysis Auto-Detection & Clinician Verification Card */
+  .dial-detect-card {
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-size: 12px;
+    border: 1.5px solid var(--border-strong);
+    background: #fff;
+  }
+  .dial-detect-card.detected-pending {
+    background: #fffbeb;
+    border-color: #f59e0b;
+  }
+  .dial-detect-card.detected-confirmed {
+    background: #eff6ff;
+    border-color: #3b82f6;
+  }
+  .dial-detect-card.none-detected {
+    background: #f8fafc;
+    border-color: var(--border);
+  }
+  .dial-detect-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .dial-verify-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 7px;
+  }
+  .verify-badge {
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .verify-badge.need { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+  .verify-badge.ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+
+  /* Compact risk tags */
+  .risk-chip-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 5px;
+  }
+  .risk-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: #eff6ff;
+    border: 1px solid #93c5fd;
+    color: #1e3a8a;
+  }
+  .risk-chip.adv {
+    background: var(--purple-bg);
+    border-color: var(--purple-border);
+    color: var(--purple);
+  }
+
+  /* IT Simulator Modal Tabs */
+  .tab-strip {
+    display: flex;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+  .tab-btn {
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .sim-group {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    margin-bottom: 10px;
+  }
+  .sim-group h4 {
+    font-size: 12.5px;
+    color: var(--primary);
+    margin-bottom: 7px;
+  }
+  .sim-preset-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
 </style>
 </head>
 <body>
 
 <div class="demo-banner">
-  <span class="tag">PROTOTYPE v6</span>
+  <span class="tag">PROTOTYPE v7</span>
   <span>適應症導向抗生素處方系統 (IBP) 互動展示原型 — 僅供院內流程討論與評估，非正式醫療醫囑系統</span>
 </div>
 
@@ -1081,6 +1467,9 @@
       </div>
     </div>
     <div class="header-actions">
+      <button class="it-sim-btn" onclick="openItModal('sim')" title="模擬 HIS 自動帶入之升壓劑、洗腎處置、異常檢驗或檢視資訊室實作規格">
+        ⚙️ HIS 模擬 / IT 規格
+      </button>
       <button class="inbox-btn" onclick="openConsultInbox()">
         🔔 感染科待審核匣 / 備藥追蹤
         <span class="inbox-badge zero" id="inboxCountBadge">0</span>
@@ -1108,18 +1497,18 @@
   <!-- ================= PAGE 1: PATIENT DATA & INDICATION ================= -->
   <section id="page1">
     <div class="page1-grid">
-      <!-- CARD 1: HIS Auto-Fetched Patient Dashboard -->
-    <div class="card">
+      <!-- CARD 1: HIS Auto-Fetched Patient Dashboard (Clean Human View + data-his-* Spec Hooks) -->
+    <div class="card" data-his-component="patient-auto-dashboard">
       <div class="card-header">
         <div class="card-title">病人臨床資料（HIS 自動帶入）</div>
-        <span class="auto-tag">⚡ 自動擷取・可核對微調</span>
+        <button class="subtle-link-btn" onclick="openItModal('sim')">調整 HIS 模擬值</button>
       </div>
       <div class="card-body">
 
         <!-- 1A. Demographics & Clinical Severity Scores -->
-        <div class="sub-section">
+        <div class="sub-section" data-his-api="GET /his/patient/{id}/demographics-and-scores">
           <div class="sub-section-title">
-            <span>基本資料與重要臨床評分</span>
+            <span>基本資料與臨床評分</span>
             <span class="src-tag">HIS 病歷 / ICU 系統</span>
           </div>
           <div class="demo-grid">
@@ -1140,7 +1529,7 @@
               </div>
             </div>
             <div class="mini-field">
-              <span class="k">體重（算 CrCl/升壓劑）</span>
+              <span class="k">體重</span>
               <div class="mini-input-row">
                 <input type="number" class="mini-input" id="ptWeight" value="65" min="30" max="200" step="0.5" oninput="onPatientParamChange()">
                 <span class="mini-unit">kg</span>
@@ -1173,41 +1562,31 @@
           </div>
         </div>
 
-        <!-- 1B. Vitals & Vasopressor / Inotrope Infusion Rates -->
-        <div class="sub-section">
+        <!-- 1B. Vitals & Conditional Active Vasopressor/Inotrope Display (ONLY RENDER WHEN ACTIVE > 0) -->
+        <div class="sub-section" data-his-api="GET /his/patient/{id}/vitals-and-active-pumps" data-render-rule="vasopressors-only-when-active">
           <div class="sub-section-title">
-            <span>生命徵象與升壓／強心劑流速</span>
+            <span>生命徵象</span>
             <span class="src-tag">護理紀錄 / 輸液幫浦</span>
           </div>
-          <div class="vitals-strip">
+          <div class="vitals-strip" style="margin-bottom:0;">
             <div class="vital-chip"><span>體溫 BT</span><strong>38.4 °C</strong></div>
             <div class="vital-chip"><span>心率 HR</span><strong>102 bpm</strong></div>
-            <div class="vital-chip"><span>血壓 BP (MAP)</span><strong>104/62 (76)</strong></div>
+            <div class="vital-chip"><span>血壓 BP (MAP)</span><strong id="bpDisplay">104/62 (76)</strong></div>
           </div>
-
-          <table class="vaso-table">
-            <thead>
-              <tr>
-                <th>升壓／強心劑（標準濃度）</th>
-                <th style="width:74px;">流速 mL/hr</th>
-                <th>依體重換算劑量</th>
-              </tr>
-            </thead>
-            <tbody id="vasoTableBody"></tbody>
-          </table>
-          <div id="vasoStatusHint" style="margin-top:6px; font-size:11px; color:var(--text-light);"></div>
+          <!-- Active Vasopressors Container: COMPLETELY HIDDEN when no vasopressors/inotropes are running -->
+          <div id="activeVasoSection" style="display:none; margin-top:9px;"></div>
         </div>
 
-        <!-- 1C. Renal Function (Auto CrCl) & Dialysis / CRRT Effluent Flow -->
-        <div class="sub-section">
+        <!-- 1C. Renal Function (Auto CrCl) & HIS Dialysis Auto-Detect + Clinician Verification -->
+        <div class="sub-section" data-his-api="GET /his/patient/{id}/renal-and-dialysis-orders" data-render-rule="auto-detect-dialysis-order-or-nursing-then-clinician-verify">
           <div class="sub-section-title">
             <span>腎功能與透析狀態</span>
-            <span class="src-tag">檢驗系統 / 透析護理紀錄</span>
+            <span class="src-tag">檢驗 / 洗腎處置 / 透析護理紀錄</span>
           </div>
 
           <div class="renal-calc-row" id="nonDialysisRow">
             <div class="mini-field">
-              <span class="k">Serum Cr (自動帶入)</span>
+              <span class="k">Serum Cr (HIS 帶入)</span>
               <div class="mini-input-row">
                 <input type="number" class="mini-input" id="ptCr" value="0.79" min="0.2" max="20" step="0.05" oninput="onPatientParamChange()">
                 <span class="mini-unit">mg/dL</span>
@@ -1219,110 +1598,29 @@
             </div>
           </div>
 
-          <label class="dialysis-toggle" id="dialysisToggleLabel">
-            <span>確認目前是否正在洗腎（透析）</span>
-            <input type="checkbox" id="isDialysisCheck" onchange="toggleDialysis(this.checked)" style="accent-color:var(--primary); transform:scale(1.15); cursor:pointer;">
-          </label>
-
-          <div class="dialysis-panel" id="dialysisPanel" style="display:none;">
-            <div style="font-size:11.5px; font-weight:700; color:var(--primary); margin-bottom:6px; display:flex; justify-content:space-between;">
-              <span>自動擷取護理紀錄透析模式：</span>
-              <span class="src-tag">透析護理紀錄</span>
-            </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="pill-btn active" id="dialIhd" onclick="setDialysisMode('hd')">iHD（間歇性血液透析）</button>
-              <button class="pill-btn" id="dialCrrt" onclick="setDialysisMode('cvvhd')">CRRT（CVVHDF/CVVHD）</button>
-              <button class="pill-btn" id="dialCapd" onclick="setDialysisMode('capd')">CAPD（腹膜透析）</button>
-            </div>
-            <div class="crrt-flow-box" id="crrtFlowBox" style="display:none;">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span style="font-weight:700; color:#0369a1;">CRRT 總廢液流速 (Effluent)：</span>
-                <div style="display:flex; align-items:center; gap:5px;">
-                  <input type="number" class="mini-input" id="crrtFlowInput" value="1500" min="500" max="6000" step="100" style="width:76px; text-align:right;" oninput="onCrrtFlowChange()">
-                  <span class="mini-unit">mL/hr</span>
-                </div>
-              </div>
-              <div id="crrtFlowCalc" style="margin-top:4px; font-weight:700; color:#0f4c81;"></div>
-            </div>
-          </div>
+          <!-- Dynamic HIS Dialysis Auto-Detection & Clinician Sign-off Card -->
+          <div id="dialysisVerifyContainer"></div>
         </div>
 
-        <!-- 1D. Auto-Fetched Safety Constitution & Labs -->
-        <div class="sub-section">
+        <!-- 1D. Safety Constitution & Abnormal Labs (ONLY RENDER ABNORMAL FLAGS!) -->
+        <div class="sub-section" data-his-api="GET /his/patient/{id}/safety-and-abnormal-labs" data-render-rule="abnormal-flags-only">
           <div class="sub-section-title">
             <span>用藥安全體質與檢驗異常</span>
-            <span class="src-tag">HIS 自動帶入（可核對調整）</span>
+            <span class="src-tag">HIS 自動檢核（有異常才呈現）</span>
           </div>
-          <div class="auto-safety-grid">
-            <div class="auto-row" id="rowBlAllergy">
-              <div class="auto-row-left">
-                <span class="auto-row-label">Beta-lactam 過敏史</span>
-                <span class="src-tag">過敏檔</span>
-              </div>
-              <div style="display:flex; gap:4px;">
-                <button class="pill-btn active" id="blNone" onclick="setBlAllergy('none')">無</button>
-                <button class="pill-btn" id="blMild" onclick="setBlAllergy('mild')">非嚴重皮疹</button>
-                <button class="pill-btn" id="blSevere" onclick="setBlAllergy('severe')">嚴重(休克/SCAR)</button>
-              </div>
-            </div>
-
-            <div class="auto-row" id="rowPregnant">
-              <div class="auto-row-left">
-                <span class="auto-row-label">🤰 懷孕 / 哺乳</span>
-                <span class="src-tag">病歷 / β-hCG</span>
-              </div>
-              <button class="pill-btn" id="btnPregnant" onclick="toggleSafety('pregnant')">無</button>
-            </div>
-
-            <div class="auto-row" id="rowSeizure">
-              <div class="auto-row-left">
-                <span class="auto-row-label">⚡ 癲癇病史</span>
-                <span class="src-tag">ICD / 藥歷</span>
-              </div>
-              <button class="pill-btn" id="btnSeizure" onclick="toggleSafety('seizure')">無</button>
-            </div>
-
-            <div class="auto-row" id="rowQt">
-              <div class="auto-row-left">
-                <span class="auto-row-label">💓 QT 間期延長</span>
-                <span class="src-tag">ECG (QTc)</span>
-              </div>
-              <button class="pill-btn" id="btnQt" onclick="toggleSafety('qt')">正常 (420ms)</button>
-            </div>
-
-            <div class="auto-row" id="rowLiver">
-              <div class="auto-row-left">
-                <span class="auto-row-label">肝功能 / 黃疸</span>
-                <span class="src-tag">檢驗 AST/ALT/Bil</span>
-              </div>
-              <button class="pill-btn" id="btnLiverAbn" onclick="toggleSafety('liverAbn')">正常 (19/17/0.8)</button>
-            </div>
-
-            <div class="auto-row" id="rowCoag">
-              <div class="auto-row-left">
-                <span class="auto-row-label">凝血功能 PT/INR</span>
-                <span class="src-tag">檢驗 INR</span>
-              </div>
-              <button class="pill-btn" id="btnCoagAbn" onclick="toggleSafety('coagAbn')">正常 (1.02)</button>
-            </div>
-
-            <div class="auto-row" id="rowNephro">
-              <div class="auto-row-left">
-                <span class="auto-row-label">併用高腎毒藥物</span>
-                <span class="src-tag">住院醫囑</span>
-              </div>
-              <button class="pill-btn" id="btnNephroRisk" onclick="toggleSafety('nephroRisk')">無</button>
-            </div>
-          </div>
+          <div id="safetyCleanView"></div>
         </div>
 
-        <!-- 1E. HIS Auto-Fetched Background & MDRO Risk Factors -->
-        <div class="sub-section">
+        <!-- 1E. HIS Auto-Fetched MDRO Background Risks (Compact Summary + Expandable Review) -->
+        <div class="sub-section" data-his-api="GET /his/patient/{id}/mdro-risk-factors" data-render-rule="compact-auto-tags-with-manual-review">
           <div class="sub-section-title">
             <span>病人背景與抗藥風險（HIS 自動抓檔）</span>
-            <span style="font-size:11px; color:var(--primary); cursor:pointer; font-weight:700;" onclick="clearRisks()">重設核對</span>
+            <button class="subtle-link-btn" id="toggleRiskEditBtn" onclick="toggleRiskEditor()">核對／補充病史</button>
           </div>
-          <div class="check-list" id="riskChecklist"></div>
+          <div id="riskCompactSummary"></div>
+          <div id="riskEditorWrap" style="display:none; margin-top:8px;">
+            <div class="check-list" id="riskChecklist"></div>
+          </div>
           <div id="inferredTierNote" style="margin-top:7px; padding:7px 10px; border-radius:7px; background:#eff6ff; border:1px solid #bfdbfe; font-size:11.5px; color:#1e3a8a; font-weight:700;"></div>
         </div>
 
@@ -1660,6 +1958,118 @@
       <button class="btn btn-purple" id="summaryOpenInboxBtn" style="display:none;" onclick="closeModal('summaryModal'); openConsultInbox();">前往感染科審核端模擬同意 →</button>
       <button class="btn btn-light" onclick="copySummary()">複製摘要</button>
       <button class="btn btn-primary" onclick="closeModal('summaryModal')">完成關閉</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- IT / HIS Data Simulator & Machine-Readable Spec Modal -->
+<div class="modal-backdrop" id="itSimModal">
+  <div class="modal" style="max-width:740px;">
+    <div class="modal-head" style="background:#eff6ff; color:var(--primary);">
+      <strong>⚙️ HIS 模擬資料控制台 &amp; 資訊室 / AI 實作規格書</strong>
+      <button style="border:none;background:none;font-size:18px;cursor:pointer;" onclick="closeModal('itSimModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tab-strip">
+        <button class="tab-btn active" id="itTabSim" onclick="switchItTab('sim')">🧪 模擬 HIS 帶入資料（測試介面變化）</button>
+        <button class="tab-btn" id="itTabSpec" onclick="switchItTab('spec')">📄 資訊室 / AI 開發規格書 (JSON)</button>
+      </div>
+
+      <!-- TAB 1: HIS SIMULATOR -->
+      <div id="itPanelSim">
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:9px;">
+          此面板僅供提案演示與資訊室測試；正式 HIS 畫面中這些數值將由後端 API 自動寫入，未啟用或正常項目會自動隱藏以保持醫師畫面簡潔。
+        </div>
+
+        <div class="sim-preset-row">
+          <button class="btn btn-sm btn-light" onclick="applyHisMockProfile('clean_cap')">重設：正常社區型病人（乾淨介面）</button>
+          <button class="btn btn-sm btn-danger" onclick="applyHisMockProfile('icu_shock_crrt')">模擬：ICU 休克 + Levophed + CRRT 2000mL/hr</button>
+          <button class="btn btn-sm btn-amber" onclick="applyHisMockProfile('ihd_allergy_jaundice')">模擬：iHD 洗腎醫囑 + 嚴重過敏 + 黃疸</button>
+        </div>
+
+        <!-- Sim 1: Vasopressors -->
+        <div class="sim-group">
+          <h4>1. 模擬輸液幫浦（升壓／強心劑 — 流速 &gt; 0 才會在主畫面出現）</h4>
+          <table class="vaso-table">
+            <thead>
+              <tr>
+                <th>升壓／強心劑（標準濃度）</th>
+                <th style="width:82px;">流速 mL/hr</th>
+                <th>依目前體重即時換算</th>
+              </tr>
+            </thead>
+            <tbody id="simVasoTableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Sim 2: HIS Dialysis Auto-Detection -->
+        <div class="sim-group">
+          <h4>2. 模擬 HIS 自動抓取「洗腎處置醫囑 / 透析護理紀錄」</h4>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+            <button class="pill-btn" id="simDialNone" onclick="setHisDialysisDetection('none')">無洗腎處置／紀錄</button>
+            <button class="pill-btn" id="simDialIhd" onclick="setHisDialysisDetection('hd')">抓到 iHD 洗腎處置醫囑</button>
+            <button class="pill-btn" id="simDialCrrt" onclick="setHisDialysisDetection('cvvhd')">抓到 CRRT 護理紀錄＋流速</button>
+            <button class="pill-btn" id="simDialCapd" onclick="setHisDialysisDetection('capd')">抓到 CAPD 透析紀錄</button>
+          </div>
+          <div id="simCrrtRow" style="display:none; align-items:center; gap:8px; font-size:12px;">
+            <span style="font-weight:700; color:var(--primary);">CRRT 護理紀錄總廢液流速：</span>
+            <input type="number" class="mini-input" id="simCrrtFlow" value="1500" min="500" max="6000" step="100" style="width:82px; text-align:right;" oninput="onSimCrrtFlowChange()">
+            <span>mL/hr</span>
+          </div>
+        </div>
+
+        <!-- Sim 3: HIS Auto-Fetched Safety & Abnormal Labs -->
+        <div class="sim-group">
+          <h4>3. 模擬 HIS 自動抓到之「用藥安全體質與檢驗異常」（有異常才會在主畫面呈現）</h4>
+          <div class="auto-safety-grid">
+            <div class="auto-row" id="simRowBl">
+              <div class="auto-row-left"><span class="auto-row-label">Beta-lactam 過敏史</span><span class="src-tag">過敏檔</span></div>
+              <div style="display:flex; gap:4px;">
+                <button class="pill-btn" id="simBlNone" onclick="setBlAllergy('none')">無</button>
+                <button class="pill-btn" id="simBlMild" onclick="setBlAllergy('mild')">非嚴重皮疹</button>
+                <button class="pill-btn" id="simBlSevere" onclick="setBlAllergy('severe')">嚴重(休克/SCAR)</button>
+              </div>
+            </div>
+            <div class="auto-row" id="simRowPreg">
+              <div class="auto-row-left"><span class="auto-row-label">🤰 懷孕 / 哺乳</span><span class="src-tag">病歷/β-hCG</span></div>
+              <button class="pill-btn" id="simBtnPreg" onclick="toggleSafety('pregnant')">無</button>
+            </div>
+            <div class="auto-row" id="simRowSeiz">
+              <div class="auto-row-left"><span class="auto-row-label">⚡ 癲癇病史</span><span class="src-tag">ICD/藥歷</span></div>
+              <button class="pill-btn" id="simBtnSeiz" onclick="toggleSafety('seizure')">無</button>
+            </div>
+            <div class="auto-row" id="simRowQt">
+              <div class="auto-row-left"><span class="auto-row-label">💓 QT 間期延長</span><span class="src-tag">ECG QTc</span></div>
+              <button class="pill-btn" id="simBtnQt" onclick="toggleSafety('qt')">正常 (420ms)</button>
+            </div>
+            <div class="auto-row" id="simRowLiver">
+              <div class="auto-row-left"><span class="auto-row-label">肝功能異常 / 黃疸</span><span class="src-tag">AST/ALT/Bil</span></div>
+              <button class="pill-btn" id="simBtnLiver" onclick="toggleSafety('liverAbn')">正常</button>
+            </div>
+            <div class="auto-row" id="simRowCoag">
+              <div class="auto-row-left"><span class="auto-row-label">凝血功能 PT/INR 延長</span><span class="src-tag">INR</span></div>
+              <button class="pill-btn" id="simBtnCoag" onclick="toggleSafety('coagAbn')">正常 (1.02)</button>
+            </div>
+            <div class="auto-row" id="simRowNephro">
+              <div class="auto-row-left"><span class="auto-row-label">併用高腎毒藥物</span><span class="src-tag">住院醫囑</span></div>
+              <button class="pill-btn" id="simBtnNephro" onclick="toggleSafety('nephroRisk')">無</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: IT / AI SPEC -->
+      <div id="itPanelSpec" style="display:none;">
+        <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:8px;">
+          以下結構化 JSON 規格已內嵌於本 HTML 檔案的 <code>&lt;script type="application/json" id="his-ibp-system-spec"&gt;</code> 區塊中，資訊室可直接將本檔案或下方規格交由 AI 開發工具串接院內 HIS API：
+        </p>
+        <div class="summary-pre" id="itSpecPre" style="max-height:420px; overflow-y:auto;"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-light" id="copySpecBtn" style="display:none;" onclick="copyHisSpec()">📋 複製規格 JSON（給 AI 寫程式）</button>
+      <button class="btn btn-primary" onclick="closeModal('itSimModal')">完成並檢視臨床畫面</button>
     </div>
   </div>
 </div>
@@ -2317,9 +2727,15 @@ let state = {
   page: 1,
   pt: { age: 68, sex: "M", weight: 65, cr: 0.79, sofa: 3, apache: 12, cci: 4 },
   vasoMlHr: { norepi: 0, vaso: 0, epi: 0, dopa: 0, dobu: 0 },
-  isDialysis: false,
-  dialysisMode: "hd", // hd | cvvhd | capd
+  // HIS Auto-Detection vs Clinician Verification for Dialysis
+  hisDialysisDetected: false,          // true if HIS found dialysis procedure order or nursing dialysis record
+  hisDialysisSource: "",               // e.g. "洗腎處置醫囑 + 透析護理紀錄"
+  hisDialysisDetectedMode: "hd",       // hd | cvvhd | capd
+  dialysisVerified: true,              // true once clinician confirms or overrides HIS detection
+  isDialysis: false,                   // effective clinical state after verification
+  dialysisMode: "hd",                  // hd | cvvhd | capd
   crrtFlowMlHr: 1500,
+  showRiskEditor: false,
   safety: {
     liverAbn: false,
     coagAbn: false,
@@ -2372,10 +2788,11 @@ function getEffectiveRenalKey() {
 
 function getRenalSummaryText() {
   if (state.isDialysis) {
-    if (state.dialysisMode === "hd") return "透析中：iHD（護理紀錄帶入）";
-    if (state.dialysisMode === "capd") return "透析中：CAPD（護理紀錄帶入）";
+    const verTxt = state.dialysisVerified ? "醫師已覆核" : "待醫師覆核";
+    if (state.dialysisMode === "hd") return `透析中：iHD（${verTxt}）`;
+    if (state.dialysisMode === "capd") return `透析中：CAPD（${verTxt}）`;
     const flowPerKg = (state.crrtFlowMlHr / Math.max(20, state.pt.weight)).toFixed(1);
-    return `透析中：CRRT（廢液 ${state.crrtFlowMlHr} mL/hr ≈ ${flowPerKg} mL/kg/hr）`;
+    return `透析中：CRRT（廢液 ${state.crrtFlowMlHr} mL/hr ≈ ${flowPerKg} mL/kg/hr · ${verTxt}）`;
   }
   const crcl = calcCrCl();
   return `非洗腎 · Cr ${state.pt.cr} · 自動計算 CrCl ${crcl} mL/min`;
@@ -2958,33 +3375,209 @@ function onVasoChange(id, val) {
   state.nhiManual = null;
   autoEvaluateSeverity();
   render();
+  if (document.getElementById('itSimModal').classList.contains('open')) renderItSimModal();
 }
 
-function toggleDialysis(checked) {
-  state.isDialysis = checked;
-  if (checked) state.risks.add("r5");
+// HIS Auto-Detection & Clinician Verification Handlers
+function setHisDialysisDetection(mode) {
+  if (mode === "none") {
+    state.hisDialysisDetected = false;
+    state.hisDialysisSource = "";
+    state.isDialysis = false;
+    state.dialysisVerified = true;
+  } else {
+    state.hisDialysisDetected = true;
+    state.hisDialysisDetectedMode = mode;
+    state.dialysisMode = mode;
+    state.isDialysis = true;
+    state.dialysisVerified = false; // Require clinician verification!
+    if (mode === "hd") state.hisDialysisSource = "洗腎處置醫囑（血液透析）＋ 透析護理紀錄";
+    else if (mode === "cvvhd") state.hisDialysisSource = "CRRT 洗腎處置醫囑 ＋ ICU 透析護理紀錄（含廢液流速）";
+    else state.hisDialysisSource = "CAPD 腹膜透析醫囑 ＋ 透析護理紀錄";
+    state.risks.add("r5");
+  }
   state.nhiManual = null;
   render();
+  renderItSimModal();
+}
+
+function verifyDialysisConfirm(isStillOnDialysis) {
+  state.isDialysis = Boolean(isStillOnDialysis);
+  state.dialysisVerified = true;
+  if (state.isDialysis) state.risks.add("r5");
+  state.nhiManual = null;
+  render();
+  renderItSimModal();
 }
 
 function setDialysisMode(mode) {
   state.dialysisMode = mode;
+  state.dialysisVerified = true;
+  render();
+  renderItSimModal();
+}
+
+function onCrrtFlowChange(val) {
+  const el = document.getElementById("crrtFlowInput");
+  const num = val !== undefined ? Number(val) : (el ? Number(el.value) : 1500);
+  state.crrtFlowMlHr = Math.max(100, num || 1500);
+  render();
+  renderItSimModal();
+}
+
+function onSimCrrtFlowChange() {
+  const val = Number(document.getElementById("simCrrtFlow").value) || 1500;
+  state.crrtFlowMlHr = Math.max(100, val);
   render();
 }
 
-function onCrrtFlowChange() {
-  state.crrtFlowMlHr = Math.max(100, Number(document.getElementById("crrtFlowInput").value) || 1500);
+function toggleRiskEditor() {
+  state.showRiskEditor = !state.showRiskEditor;
+  renderPatientDashboard();
+}
+
+// IT Simulator & Spec Modal Controls
+function openItModal(tab) {
+  switchItTab(tab || "sim");
+  renderItSimModal();
+  openModal("itSimModal");
+}
+
+function switchItTab(tab) {
+  const isSim = tab === "sim";
+  document.getElementById("itTabSim").classList.toggle("active", isSim);
+  document.getElementById("itTabSpec").classList.toggle("active", !isSim);
+  document.getElementById("itPanelSim").style.display = isSim ? "block" : "none";
+  document.getElementById("itPanelSpec").style.display = isSim ? "none" : "block";
+  document.getElementById("copySpecBtn").style.display = isSim ? "none" : "inline-block";
+  if (!isSim) {
+    const raw = document.getElementById("his-ibp-system-spec").textContent.trim();
+    document.getElementById("itSpecPre").textContent = raw;
+  }
+}
+
+function copyHisSpec() {
+  const raw = document.getElementById("his-ibp-system-spec").textContent.trim();
+  navigator.clipboard.writeText(raw)
+    .then(() => alert("已複製完整 HIS / AI 實作規格 JSON！可直接貼給 AI 開發工具使用。"))
+    .catch(() => alert("請手動選取文字複製。"));
+}
+
+function applyHisMockProfile(profile) {
+  // Reset HIS simulated patient inputs
+  state.vasoMlHr = { norepi: 0, vaso: 0, epi: 0, dopa: 0, dobu: 0 };
+  state.safety = { liverAbn: false, coagAbn: false, nephroRisk: false, blAllergy: "none", pregnant: false, seizure: false, qt: false };
+  state.risks.clear();
+  state.severityManual = false;
+  state.nhiManual = null;
+
+  if (profile === "clean_cap") {
+    state.pt = { age: 68, sex: "M", weight: 65, cr: 0.79, sofa: 3, apache: 12, cci: 4 };
+    setHisDialysisDetection("none");
+  } else if (profile === "icu_shock_crrt") {
+    state.pt = { age: 72, sex: "M", weight: 65, cr: 3.1, sofa: 9, apache: 24, cci: 6 };
+    state.vasoMlHr.norepi = 12;
+    state.vasoMlHr.vaso = 4.5;
+    state.crrtFlowMlHr = 2000;
+    state.risks.add("r1"); state.risks.add("r2"); state.risks.add("r5");
+    setHisDialysisDetection("cvvhd");
+  } else if (profile === "ihd_allergy_jaundice") {
+    state.pt = { age: 64, sex: "F", weight: 58, cr: 5.8, sofa: 5, apache: 16, cci: 5 };
+    state.safety.blAllergy = "severe";
+    state.safety.liverAbn = true;
+    state.risks.add("r2"); state.risks.add("r5");
+    setHisDialysisDetection("hd");
+  }
+
+  // Sync numeric inputs in Page 1
+  document.getElementById("ptAge").value = state.pt.age;
+  document.getElementById("ptSex").value = state.pt.sex;
+  document.getElementById("ptWeight").value = state.pt.weight;
+  document.getElementById("ptCr").value = state.pt.cr;
+  document.getElementById("ptSofa").value = state.pt.sofa;
+  document.getElementById("ptApache").value = state.pt.apache;
+  document.getElementById("ptCci").value = state.pt.cci;
+
+  // Rebuild sim vaso inputs
+  document.getElementById("simVasoTableBody").innerHTML = "";
+  autoEvaluateSeverity();
   render();
+  renderItSimModal();
+}
+
+function renderItSimModal() {
+  // 1. Vasopressor simulator table
+  const tbody = document.getElementById("simVasoTableBody");
+  const w = Math.max(20, Number(state.pt.weight) || 60);
+  if (tbody.children.length === 0) {
+    tbody.innerHTML = VASOPRESSORS.map(v => `
+      <tr id="simVasoRow_${v.id}">
+        <td>
+          <div class="vaso-name">${v.name} <span style="font-weight:500;color:var(--text-light);">(${v.brand})</span></div>
+          <div class="vaso-conc">${v.concLabel}</div>
+        </td>
+        <td>
+          <input type="number" class="vaso-ml-input" id="simVasoIn_${v.id}" value="${state.vasoMlHr[v.id]}" min="0" max="200" step="0.5" oninput="onVasoChange('${v.id}', this.value)">
+        </td>
+        <td class="vaso-calc" id="simVasoOut_${v.id}">--</td>
+      </tr>
+    `).join("");
+  }
+  VASOPRESSORS.forEach(v => {
+    const ml = Number(state.vasoMlHr[v.id]) || 0;
+    const row = document.getElementById("simVasoRow_" + v.id);
+    const out = document.getElementById("simVasoOut_" + v.id);
+    if (!row || !out) return;
+    row.className = ml > 0 ? "vaso-active" : "";
+    if (ml <= 0) {
+      out.innerHTML = `<span style="color:#94a3b8;font-weight:500;">0（主畫面隱藏）</span>`;
+    } else if (v.unitType === "unit") {
+      out.innerHTML = `${(ml * v.concPerMl).toFixed(2)} U/hr <span class="vaso-sub">(${((ml * v.concPerMl) / 60).toFixed(3)} U/min)</span>`;
+    } else {
+      out.innerHTML = `${((ml * v.concPerMl) / w).toFixed(2)} mcg/kg/hr <span class="vaso-sub">(${((ml * v.concPerMl) / w / 60).toFixed(3)} mcg/kg/min)</span>`;
+    }
+  });
+
+  // 2. Dialysis detection sim buttons
+  const dMode = state.hisDialysisDetected ? state.hisDialysisDetectedMode : "none";
+  document.getElementById("simDialNone").className = "pill-btn" + (dMode === "none" ? " active" : "");
+  document.getElementById("simDialIhd").className = "pill-btn" + (dMode === "hd" ? " active" : "");
+  document.getElementById("simDialCrrt").className = "pill-btn" + (dMode === "cvvhd" ? " active" : "");
+  document.getElementById("simDialCapd").className = "pill-btn" + (dMode === "capd" ? " active" : "");
+  document.getElementById("simCrrtRow").style.display = dMode === "cvvhd" ? "flex" : "none";
+  document.getElementById("simCrrtFlow").value = state.crrtFlowMlHr;
+
+  // 3. Safety sim rows
+  const s = state.safety;
+  document.getElementById("simRowBl").className = "auto-row" + (s.blAllergy !== "none" ? " flagged" : "");
+  document.getElementById("simBlNone").className = "pill-btn" + (s.blAllergy === "none" ? " active" : "");
+  document.getElementById("simBlMild").className = "pill-btn" + (s.blAllergy === "mild" ? " active-warn" : "");
+  document.getElementById("simBlSevere").className = "pill-btn" + (s.blAllergy === "severe" ? " active-warn" : "");
+
+  const syncSimToggle = (rId, bId, flag, onTxt, offTxt) => {
+    document.getElementById(rId).className = "auto-row" + (flag ? " flagged" : "");
+    const b = document.getElementById(bId);
+    b.className = "pill-btn" + (flag ? " active-warn" : "");
+    b.textContent = flag ? onTxt : offTxt;
+  };
+  syncSimToggle("simRowPreg", "simBtnPreg", s.pregnant, "有（主畫面顯示）", "無（隱藏）");
+  syncSimToggle("simRowSeiz", "simBtnSeiz", s.seizure, "有（主畫面顯示）", "無（隱藏）");
+  syncSimToggle("simRowQt", "simBtnQt", s.qt, "QTc 510ms（主畫面顯示）", "正常（隱藏）");
+  syncSimToggle("simRowLiver", "simBtnLiver", s.liverAbn, "異常 Bil 4.2（主畫面顯示）", "正常（隱藏）");
+  syncSimToggle("simRowCoag", "simBtnCoag", s.coagAbn, "INR 2.35（主畫面顯示）", "正常（隱藏）");
+  syncSimToggle("simRowNephro", "simBtnNephro", s.nephroRisk, "有併用（主畫面顯示）", "無（隱藏）");
 }
 
 function toggleSafety(key) {
   state.safety[key] = !state.safety[key];
   render();
+  if (document.getElementById('itSimModal').classList.contains('open')) renderItSimModal();
 }
 
 function setBlAllergy(val) {
   state.safety.blAllergy = val;
   render();
+  if (document.getElementById('itSimModal').classList.contains('open')) renderItSimModal();
 }
 
 function setPurpose(purpose) {
@@ -3199,6 +3792,14 @@ function goToPage2() {
   if (val.status === "empty") {
     alert("針對性治療請先勾選對應培養報告，或改選「經驗性」治療。");
     return;
+  }
+  if (state.hisDialysisDetected && !state.dialysisVerified) {
+    const ok = confirm("HIS 偵測到病人有洗腎處置／透析護理紀錄，請問確認目前仍在洗腎中（套用透析劑量）嗎？\n\n按「確定」= 覆核確認洗腎中並進入下一頁\n按「取消」= 返回第一頁手動確認");
+    if (!ok) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    state.dialysisVerified = true;
   }
   state.page = 2;
   render();
@@ -3527,7 +4128,7 @@ function openSummaryModal() {
 
   updateInboxBadge();
 
-  const out = `【適應症導向抗生素處方紀錄 (IBP v6)】
+  const out = `【適應症導向抗生素處方紀錄 (IBP v7)】
 病人參數：${state.pt.age}歲 ${state.pt.sex} · ${state.pt.weight} kg｜SOFA ${state.pt.sofa} · APACHE II ${state.pt.apache} · CCI ${state.pt.cci}
 升壓/強心劑：${vasoLine}
 腎功能/透析：${renalText}
@@ -3638,96 +4239,215 @@ function copySummary() {
 
 // ================= RENDERING =================
 function renderPatientDashboard() {
-  // Scores highlight
+  const w = Math.max(20, Number(state.pt.weight) || 60);
+
+  // 1A. Clinical Scores Highlight
   document.getElementById("sofaBox").className = "mini-field" + (state.pt.sofa >= 6 ? " warn" : "");
   document.getElementById("apacheBox").className = "mini-field" + (state.pt.apache >= 15 ? " warn" : "");
 
-  // Vasopressors table (only rebuild values cleanly without losing focus if already rendered)
-  const tbody = document.getElementById("vasoTableBody");
-  const w = Math.max(20, Number(state.pt.weight) || 60);
-  if (tbody.children.length === 0) {
-    tbody.innerHTML = VASOPRESSORS.map(v => `
-      <tr id="vasoRow_${v.id}">
-        <td>
-          <div class="vaso-name">${v.name} <span style="font-weight:500;color:var(--text-light);">(${v.brand})</span></div>
-          <div class="vaso-conc">${v.concLabel}</div>
-        </td>
-        <td>
-          <input type="number" class="vaso-ml-input" id="vasoIn_${v.id}" value="${state.vasoMlHr[v.id]}" min="0" max="200" step="0.5" oninput="onVasoChange('${v.id}', this.value)">
-        </td>
-        <td class="vaso-calc" id="vasoOut_${v.id}">--</td>
-      </tr>
-    `).join("");
-  }
-
-  VASOPRESSORS.forEach(v => {
-    const ml = Number(state.vasoMlHr[v.id]) || 0;
-    const row = document.getElementById("vasoRow_" + v.id);
-    const out = document.getElementById("vasoOut_" + v.id);
-    row.className = ml > 0 ? "vaso-active" : "";
-    if (ml <= 0) {
-      out.innerHTML = `<span style="color:#94a3b8;font-weight:500;">0 (未啟用)</span>`;
-    } else if (v.unitType === "unit") {
-      const uHr = (ml * v.concPerMl).toFixed(2);
-      const uMin = ((ml * v.concPerMl) / 60).toFixed(3);
-      out.innerHTML = `${uHr} U/hr<div class="vaso-sub">(${uMin} U/min)</div>`;
-    } else {
-      const mcgKgHr = ((ml * v.concPerMl) / w).toFixed(2);
-      const mcgKgMin = ((ml * v.concPerMl) / w / 60).toFixed(3);
-      out.innerHTML = `${mcgKgHr} mcg/kg/hr<div class="vaso-sub">(${mcgKgMin} mcg/kg/min)</div>`;
-    }
-  });
-
+  // 1B. Vasopressors: STRICTLY RENDER ONLY WHEN ACTIVELY INFUSING (mL/hr > 0)
   const activeVasos = getActiveVasopressors();
-  const hint = document.getElementById("vasoStatusHint");
-  if (activeVasos.length > 0) {
-    hint.innerHTML = `<span style="color:var(--red); font-weight:700;">⚠️ 偵測到幫浦輸注中（${activeVasos.map(x => `${x.brand} ${x.primaryRate}`).join("、")}）${hasActivePressor() ? " — 已自動連動臨床嚴重度為重症" : ""}</span>`;
+  const vasoWrap = document.getElementById("activeVasoSection");
+  document.getElementById("bpDisplay").textContent = hasActivePressor() ? "92/54 (67) · 升壓劑中" : "104/62 (76)";
+
+  if (activeVasos.length === 0) {
+    vasoWrap.style.display = "none";
+    vasoWrap.innerHTML = "";
   } else {
-    hint.textContent = "目前無升壓／強心劑輸注（於上方輸入 mL/hr 可即時依體重換算 mcg/kg/hr）。";
+    vasoWrap.style.display = "block";
+    vasoWrap.innerHTML = `
+      <div style="font-size:11.5px; font-weight:700; color:var(--red); margin-bottom:5px; display:flex; justify-content:space-between; align-items:center;">
+        <span>💉 使用中之升壓／強心劑（標準濃度 · 依體重 ${w} kg 換算）</span>
+        <span class="src-tag">輸液幫浦</span>
+      </div>
+      <table class="vaso-table">
+        <thead>
+          <tr>
+            <th>藥物（標準濃度）</th>
+            <th style="width:76px;">流速</th>
+            <th>體重換算劑量</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${activeVasos.map(v => `
+            <tr class="vaso-active">
+              <td>
+                <div class="vaso-name">${v.name} <span style="font-weight:500;color:var(--text-light);">(${v.brand})</span></div>
+                <div class="vaso-conc">${v.concLabel}</div>
+              </td>
+              <td style="font-weight:800; color:var(--red);">${v.ml} mL/hr</td>
+              <td class="vaso-calc">${v.primaryRate}<div class="vaso-sub">(${v.secondaryRate})</div></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
   }
 
-  // Renal & Dialysis
+  // 1C. Renal Function (Auto CrCl) & HIS Dialysis Auto-Detection + Clinician Verification
   const crcl = calcCrCl();
   document.getElementById("crclVal").textContent = `${crcl} mL/min` + (crcl < 50 ? " (腎功能不全)" : " (正常)");
   document.getElementById("crclBox").className = "crcl-display" + (crcl < 50 ? " warn" : "");
-  document.getElementById("nonDialysisRow").style.opacity = state.isDialysis ? "0.45" : "1";
+  document.getElementById("nonDialysisRow").style.opacity = state.isDialysis ? "0.42" : "1";
 
-  const dialChk = document.getElementById("isDialysisCheck");
-  dialChk.checked = state.isDialysis;
-  document.getElementById("dialysisToggleLabel").className = "dialysis-toggle" + (state.isDialysis ? " active" : "");
-  document.getElementById("dialysisPanel").style.display = state.isDialysis ? "block" : "none";
+  const dialWrap = document.getElementById("dialysisVerifyContainer");
+  const modeNames = { hd: "iHD（間歇性血液透析）", cvvhd: "CRRT（CVVHDF / CVVHD）", capd: "CAPD（腹膜透析）" };
 
-  document.getElementById("dialIhd").className = "pill-btn" + (state.dialysisMode === "hd" ? " active" : "");
-  document.getElementById("dialCrrt").className = "pill-btn" + (state.dialysisMode === "cvvhd" ? " active" : "");
-  document.getElementById("dialCapd").className = "pill-btn" + (state.dialysisMode === "capd" ? " active" : "");
-  document.getElementById("crrtFlowBox").style.display = (state.isDialysis && state.dialysisMode === "cvvhd") ? "block" : "none";
+  if (state.hisDialysisDetected) {
+    const needVerify = !state.dialysisVerified;
+    const flowPerKg = (state.crrtFlowMlHr / w).toFixed(1);
+    const cardCls = needVerify ? "detected-pending" : (state.isDialysis ? "detected-confirmed" : "none-detected");
 
-  if (state.isDialysis && state.dialysisMode === "cvvhd") {
-    const flowKg = (state.crrtFlowMlHr / w).toFixed(1);
-    document.getElementById("crrtFlowCalc").textContent = `換算實質廢液劑量：${flowKg} mL/kg/hr` + (Number(flowKg) >= 30 ? "（高流速，建議採上限劑量）" : "（標準 CRRT 流速）");
+    dialWrap.innerHTML = `
+      <div class="dial-detect-card ${cardCls}">
+        <div class="dial-detect-top">
+          <div>
+            <div style="font-weight:800; color:${needVerify ? "var(--amber)" : (state.isDialysis ? "var(--primary)" : "var(--text-muted)")};">
+              ${needVerify ? "⚡ HIS 偵測到洗腎處置／透析護理紀錄 — 請醫師覆核" : (state.isDialysis ? "✅ 醫師已覆核：目前洗腎中（套用透析劑量）" : "✅ 醫師已覆核：目前未洗腎（改回 CrCl 計算）")}
+            </div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
+              HIS 來源：${state.hisDialysisSource} ｜ 偵測模式：<b>${modeNames[state.hisDialysisDetectedMode]}</b>
+            </div>
+          </div>
+          <span class="verify-badge ${needVerify ? "need" : "ok"}">${needVerify ? "待覆核" : "已覆核"}</span>
+        </div>
+
+        ${state.isDialysis ? `
+          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;">
+            <button class="pill-btn ${state.dialysisMode === "hd" ? "active" : ""}" onclick="setDialysisMode('hd')">iHD</button>
+            <button class="pill-btn ${state.dialysisMode === "cvvhd" ? "active" : ""}" onclick="setDialysisMode('cvvhd')">CRRT</button>
+            <button class="pill-btn ${state.dialysisMode === "capd" ? "active" : ""}" onclick="setDialysisMode('capd')">CAPD</button>
+          </div>
+          ${state.dialysisMode === "cvvhd" ? `
+            <div class="crrt-flow-box">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <span style="font-weight:700; color:#0369a1;">護理紀錄 CRRT 總廢液流速：</span>
+                <span style="font-weight:800; color:#0f4c81;">${state.crrtFlowMlHr} mL/hr（≈ ${flowPerKg} mL/kg/hr）</span>
+              </div>
+            </div>
+          ` : ""}
+        ` : ""}
+
+        <div class="dial-verify-actions">
+          ${needVerify ? `
+            <button class="btn btn-sm btn-primary" onclick="verifyDialysisConfirm(true)">✓ 覆核確認：目前洗腎中</button>
+            <button class="btn btn-sm btn-light" onclick="verifyDialysisConfirm(false)">✕ 已停洗腎（改用 CrCl）</button>
+          ` : (state.isDialysis
+            ? `<button class="subtle-link-btn" onclick="verifyDialysisConfirm(false)">改為非洗腎（恢復 CrCl）</button>`
+            : `<button class="subtle-link-btn" onclick="verifyDialysisConfirm(true)">改回洗腎中</button>`
+          )}
+        </div>
+      </div>
+    `;
+  } else {
+    // HIS did NOT detect dialysis order/nursing record
+    if (!state.isDialysis) {
+      dialWrap.innerHTML = `
+        <div class="dial-detect-card none-detected" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div>
+            <span style="font-weight:700; color:var(--text);">HIS 自動偵測：無洗腎處置醫囑／透析護理紀錄</span>
+            <div style="font-size:11px; color:var(--text-light);">預設採非洗腎模式，依 Cockcroft-Gault CrCl 調整劑量</div>
+          </div>
+          <button class="subtle-link-btn" onclick="verifyDialysisConfirm(true)">覆核：改標記洗腎中</button>
+        </div>
+      `;
+    } else {
+      const flowPerKg = (state.crrtFlowMlHr / w).toFixed(1);
+      dialWrap.innerHTML = `
+        <div class="dial-detect-card detected-confirmed">
+          <div class="dial-detect-top">
+            <div>
+              <div style="font-weight:800; color:var(--primary);">✅ 醫師手動覆核：洗腎中（HIS 尚未開立處置或他院規則洗腎）</div>
+            </div>
+            <button class="subtle-link-btn" onclick="verifyDialysisConfirm(false)">改回非洗腎</button>
+          </div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:4px;">
+            <button class="pill-btn ${state.dialysisMode === "hd" ? "active" : ""}" onclick="setDialysisMode('hd')">iHD</button>
+            <button class="pill-btn ${state.dialysisMode === "cvvhd" ? "active" : ""}" onclick="setDialysisMode('cvvhd')">CRRT</button>
+            <button class="pill-btn ${state.dialysisMode === "capd" ? "active" : ""}" onclick="setDialysisMode('capd')">CAPD</button>
+          </div>
+          ${state.dialysisMode === "cvvhd" ? `
+            <div class="crrt-flow-box">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span style="font-weight:700; color:#0369a1;">CRRT 廢液流速：</span>
+                <div style="display:flex; align-items:center; gap:4px;">
+                  <input type="number" class="mini-input" id="crrtFlowInput" value="${state.crrtFlowMlHr}" min="500" max="6000" step="100" style="width:74px;text-align:right;" oninput="onCrrtFlowChange(this.value)">
+                  <span class="mini-unit">mL/hr (≈ ${flowPerKg} mL/kg/hr)</span>
+                </div>
+              </div>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
   }
 
-  // Auto-fetched Safety rows
+  // 1D. Safety Constitution & Abnormal Labs: STRICTLY RENDER ONLY ABNORMAL FLAGS
   const s = state.safety;
-  document.getElementById("rowBlAllergy").className = "auto-row" + (s.blAllergy !== "none" ? " flagged" : "");
-  document.getElementById("blNone").className = "pill-btn" + (s.blAllergy === "none" ? " active" : "");
-  document.getElementById("blMild").className = "pill-btn" + (s.blAllergy === "mild" ? " active-warn" : "");
-  document.getElementById("blSevere").className = "pill-btn" + (s.blAllergy === "severe" ? " active-warn" : "");
+  const abnFlags = [];
+  if (s.blAllergy === "severe") {
+    abnFlags.push({ title: "🚫 嚴重 Beta-lactam 過敏（休克 / SCAR）", src: "HIS 過敏檔", impact: "系統將自動把 Penicillin / 頭孢 / Carbapenem 移入不建議區", amber: false });
+  } else if (s.blAllergy === "mild") {
+    abnFlags.push({ title: "⚠️ Beta-lactam 非嚴重皮疹史", src: "HIS 過敏檔", impact: "Penicillin 類降順位，保留 Cefazolin 及頭孢菌素選項", amber: true });
+  }
+  if (s.pregnant) {
+    abnFlags.push({ title: "🤰 懷孕 / 哺乳期", src: "病歷 / β-hCG", impact: "自動排除 FQ、四環素、Aminoglycosides、TMP-SMX、Azoles", amber: false });
+  }
+  if (s.seizure) {
+    abnFlags.push({ title: "⚡ 癲癇病史", src: "ICD / 藥歷", impact: "Imipenem / Cefepime 降順位，推升 Meropenem", amber: true });
+  }
+  if (s.qt) {
+    abnFlags.push({ title: "💓 QT 間期延長（QTc 510 ms）", src: "ECG 系統", impact: "FQ、Azithromycin、Voriconazole 降順位（黴菌優選 Isavuconazole）", amber: true });
+  }
+  if (s.liverAbn) {
+    abnFlags.push({ title: "🟡 肝功能異常 / 黃疸（AST 180 · ALT 210 · Bil-T 4.2）", src: "檢驗系統", impact: "Moxifloxacin / Tigecycline / Ceftriaxone 降順位，推升 Cefotaxime", amber: true });
+  }
+  if (s.coagAbn) {
+    abnFlags.push({ title: "🩸 凝血功能異常（PT/INR 2.35 延長）", src: "檢驗系統", impact: "Cefo-Sulb 降順位並提醒評估補充 Vitamin K", amber: true });
+  }
+  if (s.nephroRisk) {
+    abnFlags.push({ title: "🧪 併用高腎毒性藥物", src: "住院醫囑", impact: "Vancomycin、Aminoglycosides、傳統 AmB 降順位", amber: true });
+  }
 
-  const setToggleRow = (rowId, btnId, active, txtOn, txtOff) => {
-    document.getElementById(rowId).className = "auto-row" + (active ? " flagged" : "");
-    const btn = document.getElementById(btnId);
-    btn.className = "pill-btn" + (active ? " active-warn" : "");
-    btn.textContent = active ? txtOn : txtOff;
-  };
-  setToggleRow("rowPregnant", "btnPregnant", s.pregnant, "有（已自動標記）", "無");
-  setToggleRow("rowSeizure", "btnSeizure", s.seizure, "有癲癇史", "無");
-  setToggleRow("rowQt", "btnQt", s.qt, "延長 (QTc 510ms)", "正常 (420ms)");
-  setToggleRow("rowLiver", "btnLiverAbn", s.liverAbn, "異常 (180/210/Bil 4.2)", "正常 (19/17/0.8)");
-  setToggleRow("rowCoag", "btnCoagAbn", s.coagAbn, "延長 (INR 2.35)", "正常 (1.02)");
-  setToggleRow("rowNephro", "btnNephroRisk", s.nephroRisk, "有併用腎毒藥", "無");
+  const safetyWrap = document.getElementById("safetyCleanView");
+  if (abnFlags.length === 0) {
+    safetyWrap.innerHTML = `
+      <div class="clean-ok-strip">
+        <span>✅ HIS 自動檢核無異常（無 Beta-lactam 過敏、非懷孕、無癲癇、QTc / 肝功能 / INR 正常、無併用高腎毒藥）</span>
+      </div>
+    `;
+  } else {
+    safetyWrap.innerHTML = abnFlags.map(f => `
+      <div class="clean-warn-card ${f.amber ? "amber-flag" : ""}">
+        <div class="clean-warn-head">
+          <span>${f.title}</span>
+          <span class="src-tag">${f.src}</span>
+        </div>
+        <div class="clean-warn-impact">排序連動：${f.impact}</div>
+      </div>
+    `).join("");
+  }
 
-  // Auto-fetched Risk Factors checklist
+  // 1E. MDRO Background Risks (Compact View by Default + Expandable Manual Review)
+  const activeRisks = RISK_FACTORS.filter(rf => state.risks.has(rf.id));
+  const riskSumEl = document.getElementById("riskCompactSummary");
+  if (activeRisks.length === 0) {
+    riskSumEl.innerHTML = `<div class="clean-ok-strip"><span>✅ HIS 未偵測到院內暴露或抗藥風險因子</span></div>`;
+  } else {
+    riskSumEl.innerHTML = `
+      <div class="risk-chip-wrap">
+        ${activeRisks.map(rf => `
+          <span class="risk-chip ${rf.level === "advanced" ? "adv" : ""}">
+            ${rf.level === "advanced" ? "🟣" : "🟡"} ${rf.text}
+            <span class="src-tag">${rf.src}</span>
+          </span>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  document.getElementById("toggleRiskEditBtn").textContent = state.showRiskEditor ? "收合核對清單" : "核對／補充病史";
+  document.getElementById("riskEditorWrap").style.display = state.showRiskEditor ? "block" : "none";
   document.getElementById("riskChecklist").innerHTML = RISK_FACTORS.map(rf => {
     const chk = state.risks.has(rf.id);
     return `
@@ -3741,7 +4461,7 @@ function renderPatientDashboard() {
     `;
   }).join("");
 
-  // Severity UI
+  // Severity UI in Card 2
   document.getElementById("sevMild").className = "seg-btn" + (state.severity === "mild" ? " active" : "");
   document.getElementById("sevSevere").className = "seg-btn" + (state.severity === "severe" ? " active-red" : "");
   document.getElementById("sevAutoBadge").textContent = state.severityManual
@@ -3954,9 +4674,9 @@ function renderGatePanel() {
           <div class="lbl">臨床評分與升壓劑（HIS 帶入）</div>
           <div class="val">SOFA ${state.pt.sofa} · APACHE II ${state.pt.apache} · CCI ${state.pt.cci}<br>${activeVasos.length ? activeVasos.map(v => `${v.brand} ${v.primaryRate}`).join(" / ") : "無升壓劑輸注"}</div>
         </div>
-        <div class="chk-tile ${getEffectiveRenalKey() !== "normal" ? "warn" : "ok"}">
+        <div class="chk-tile ${(!state.dialysisVerified && state.hisDialysisDetected) ? "err" : (getEffectiveRenalKey() !== "normal" ? "warn" : "ok")}">
           <div class="lbl">腎功能 / 透析狀態（HIS 帶入）</div>
-          <div class="val">${getRenalSummaryText()}</div>
+          <div class="val">${getRenalSummaryText()}${(!state.dialysisVerified && state.hisDialysisDetected) ? "<br><span style='color:var(--red);font-size:11px;'>⚠️ 請先於左上角覆核洗腎狀態</span>" : ""}</div>
         </div>
         <div class="chk-tile ok">
           <div class="lbl">本次處方適應症</div>
