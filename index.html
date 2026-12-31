@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <!--
 ================================================================================
-  HOSPITAL IT & AI CODING ASSISTANT ARCHITECTURE SPECIFICATION (IBP v11 — ASA Escalation/De-escalation Engine + IT Handoff)
+  HOSPITAL IT & AI CODING ASSISTANT ARCHITECTURE SPECIFICATION (IBP v12 — Evidence Rulebook + Backbone/Adjunct Bundles + 115H1 Antibiogram + ASA Engine)
 ================================================================================
   Target Audience : Hospital IT Department & AI-Assisted Engineering Teams
   Clinical Purpose: Indication-Based Prescribing (IBP) for Antimicrobials in HIS
@@ -46,10 +46,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>適應症導向抗生素處方系統 (IBP) v11 — 串接院內 ASA 抗菌譜分階與自動升降階引擎</title>
+<title>適應症導向抗生素處方系統 (IBP) v12 — 實證規則庫・主軸/併藥組合・115上全院抗菌譜・ASA 升降階</title>
 <script type="application/json" id="his-ibp-system-spec">
 {
-  "spec_version": "IBP-HIS-Spec-v11.0-CSMUH-ASA-Engine",
+  "spec_version": "IBP-HIS-Spec-v12.0-Evidence-BackboneAdjunct-115H1Antibiogram",
   "system_name": "適應症導向抗生素處方系統 (Indication-Based Prescribing, IBP)",
   "purpose": "提供醫院資訊室與 AI 開發工具之完整功能原型與規格藍圖。採用『先確認 HIS 自動帶入之病人資料與處方適應症（第一頁）→ 再呈現優先順序排序之抗生素選擇清單（下一頁）』兩頁式流程。",
   "core_ui_principles": {
@@ -206,7 +206,7 @@
         "Fidaxomicin (Dificid)",
         "Aztreonam-avibactam (Emblaveo)"
       ],
-      "workflow": "不鎖開立帳號；點選後詢問『是否發送正式照會給感染科醫師詢問是否執行此抗生素？』➔ 感染科醫師端按下『同意執行』➔ 自動通知藥劑科備藥並通知傳送人員送至護理站執行。"
+      "workflow": "採『醫囑先寫入 HIS 並設定暫緩碼 (Hold Flag = Pending_ID_Approval)』，同時自動開立正式感染科照會單；待感染科醫師簽核同意後，HIS 自動解除 Hold Flag 推入藥劑部調劑佇列並派送傳送。"
     },
     "nhi_indication_auto_mapping": "自動依嚴重度與背景因子預勾健保管制性適應症（1. 複雜性感染 [預設保底] / 2. 嚴重敗血症 / 3. 困難治療照護處置 / 4. 免疫不全），醫師可核對微調。"
   },
@@ -1009,8 +1009,691 @@
       "bacteria_map_dom_id": "csmuh-bacteria-antibiotics-map",
       "note": "本原型內建之 Grade 與 ASC_Score 為依台灣常見分階與抗菌譜分數建置之標準預設表；資訊室或感管中心提供院內正式主檔 JSON 後，可直接於右上角『⚙️ HIS 模擬 / IT 規格 -> 📊 院內主檔表』貼上即時套用，或直接替換 HTML 內對應 JSON 區塊。"
     }
+  },
+  "evidence_and_bundle_architecture": {
+    "rulebook_dom_id": "ibp-evidence-rulebook",
+    "antibiogram_dom_id": "csmuh-antibiogram-115h1",
+    "antibiogram_period": "民國115年上半年（大慶全院 GNB 20菌 / GPB 19菌）",
+    "backbone_vs_adjunct_separation": "將處方拆分為『主軸藥品 (Backbone)』與獨立『必要／條件併藥專區 (Adjuncts)』，並針對組合處方情境提供『🏆 推薦處方組合 (Bundle) 一鍵全套帶入』，徹底避免輔助用藥（Clindamycin、Metronidazole、Ampicillin、Flucytosine 等）誤佔單藥第 1 順位。",
+    "key_local_antibiogram_rules": [
+      "壞死性筋膜炎 / STSS (BAC-26)：本院 S. pyogenes CLI 僅 21%、GBS 47%、S. aureus 70%，而 Linezolid 全數 100% S；主軸改為 Pip-Taz / Meropenem，抑毒素＋抗 MRSA 併藥首選 Linezolid，嚴禁單開 Clindamycin，並提供台灣海水／肝硬化 Vibrio 組合 (Ceftriaxone/Cefepime + Doxycycline/Minocycline)。",
+      "重症 CAP (BAC-03)：主軸 Ceftriaxone/Ampi-Sulb/Amo-Clav，必要非典型併藥涵蓋 Doxycycline / Azithromycin / Levofloxacin / Moxifloxacin，條件抗 MRSA 併藥涵蓋 Vancomycin / Teicoplanin / Linezolid。",
+      "中樞神經感染全部位 (BAC-21/22/23)：同步將 Teicoplanin、Amikacin、Gentamicin 列入不建議清單（BBB 與腦實質穿透極差）。",
+      "單純蜂窩性組織炎 (BAC-24)：主軸維持 Cefazolin / Oxacillin / Cephalexin / Dicloxacillin；排除 Clindamycin 單藥首選（GAS 21% / GBS 47%）。"
+    ],
+    "standalone_adjunct_guard": "壞死性筋膜炎若處方車僅開立 Clindamycin（未搭配任何主軸廣效藥），送出醫囑時系統自動硬攔截警示。"
   }
 }
+</script>
+<script type="application/json" id="ibp-evidence-rulebook">
+{
+  "BAC-01": {
+    "id": "BAC-01",
+    "category": "1. 呼吸道",
+    "siteLabel": "上呼吸道感染\n(urti)",
+    "riskContext": "社區型\n(限符合細菌適應症)",
+    "severity": "輕中度",
+    "architecture": "單藥主軸",
+    "backbone1": "Amo-Clav (PO: Curam/Anbicyn; IV: AUGCA)",
+    "backbone2": "Amoxicillin (HICO)",
+    "backboneOther": "Ampi-Sulb, Cephalexin, Cefaclor, Cefazolin",
+    "adjunctText": "Penicillin 非嚴重過敏改 Cefaclor/Cephalexin；嚴重過敏改 Azithromycin/Doxycycline（注意本院 GAS CLI 僅 21%、ERY 21%，慎用巨環類單治咽炎）",
+    "consultDrugs": "無",
+    "notRecText": "Pip-Taz / Meropenem（過度廣效）；Daptomycin（呼吸道無效）；多數 URTI 為病毒性勿開立",
+    "durationCap": "5-7d",
+    "localAntibiogram": "GAS (n=15): PEN/AMP 100%, ERY 21%, CLI 21%（不建議用巨環類或 CLI 作為 GAS 首選）",
+    "evidence": "IDSA Acute Bacterial Rhinosinusitis / GAS Pharyngitis; Sanford Guide 2026"
+  },
+  "BAC-02": {
+    "id": "BAC-02",
+    "category": "1. 呼吸道",
+    "siteLabel": "肺炎 CAP\n(pneumonia)",
+    "riskContext": "社區型 (非吸入性)",
+    "severity": "輕中度\n(CURB-65 0-2)",
+    "architecture": "組合處方\n(或單藥FQ)",
+    "backbone1": "Amo-Clav (IV/PO) 或 Ampi-Sulb",
+    "backbone2": "Ceftriaxone (或黃疸改 Cefotaxime)",
+    "backboneOther": "Moxifloxacin, Nemonoxacin, Levofloxacin (單藥替代)",
+    "adjunctText": "【建議併非典型】Doxycycline (PO) 或 Azithromycin (PO)（若 NPO 無法口服改 IV Minocycline 或改單用呼吸 FQ）",
+    "consultDrugs": "無",
+    "notRecText": "Daptomycin（肺泡表面張力素去活化嚴禁）；Pip-Taz / Cefepime / Meropenem（無院內/PsA 風險勿過度升階）",
+    "durationCap": "5-7d",
+    "localAntibiogram": "S. pneumoniae 社區仍以 Beta-lactam 為主；全院 K. pneumoniae CRO 80%，社區型更高",
+    "evidence": "ATS/IDSA CAP 2019; 台灣感染症醫學會肺炎診治指引"
+  },
+  "BAC-03": {
+    "id": "BAC-03",
+    "category": "1. 呼吸道",
+    "siteLabel": "肺炎 CAP\n(pneumonia)",
+    "riskContext": "社區型 (非吸入性)",
+    "severity": "🔥 重症 / ICU\n(SOFA≥6/休克)",
+    "architecture": "組合處方\n(Bundle)",
+    "backbone1": "Ceftriaxone (或黃疸改 Cefotaxime)",
+    "backbone2": "Ampi-Sulb 或 Amo-Clav (IV)",
+    "backboneOther": "Ertapenem (僅限具 ESBL 風險但無 PsA 風險)",
+    "adjunctText": "【必要併藥】Doxycycline 或Azithromycin 或 Levofloxacin 或 Moxifloxacin（覆蓋 Legionella / 非典型，重症 CAP 不可單開 Beta-lactam）；【條件併藥】懷疑重症 MRSA 肺炎加 Vancomycin / Teicoplanin / Linezolid",
+    "consultDrugs": "無",
+    "notRecText": "Daptomycin（肺炎嚴禁）；單藥 Macrolide / Doxycycline（重症覆蓋不足）",
+    "durationCap": "7d",
+    "localAntibiogram": "全院 S. aureus MRSA 36%（VAN/LNZ 100%）；K. pneumoniae CRO 80%",
+    "evidence": "ATS/IDSA CAP 2019 (Severe CAP); ERS/ESICM 2023"
+  },
+  "BAC-04": {
+    "id": "BAC-04",
+    "category": "1. 呼吸道",
+    "siteLabel": "肺炎 (吸入性) /\n肺膿瘍・膿胸\n(pneumonia+asp / lung_abscess)",
+    "riskContext": "社區型",
+    "severity": "輕中度／重症",
+    "architecture": "單藥主軸\n(自帶厭氧)",
+    "backbone1": "Ampi-Sulb (1.5-3g Q6H)",
+    "backbone2": "Amo-Clav (IV 1.2g Q8H)",
+    "backboneOther": "Ceftriaxone + Metronidazole, Flomoxef, Moxifloxacin",
+    "adjunctText": "選 Ceftriaxone / Cefotaxime 時【必要併藥】Metronidazole；肺膿瘍／膿胸須併引流",
+    "consultDrugs": "無",
+    "notRecText": "Daptomycin（肺炎嚴禁）；Clindamycin 單藥（本院鏈球菌 CLI 抗藥率高且缺 GNB 覆蓋）",
+    "durationCap": "CAP 7d /\n膿瘍 21d+",
+    "localAntibiogram": "本院 S. anginosus/constellatus PEN/AMP 93-100%；E. coli FLO 95%",
+    "evidence": "ATS/IDSA CAP 2019 (Aspiration); NEJM 2019 Aspiration Pneumonia; Sanford 2026"
+  },
+  "BAC-05": {
+    "id": "BAC-05",
+    "category": "1. 呼吸道",
+    "siteLabel": "院內肺炎 HAP/VAP\n(pneumonia)",
+    "riskContext": "院內 / 照護相關\n(Hospital)",
+    "severity": "一般／重症",
+    "architecture": "單藥主軸\n(+條件抗MRSA)",
+    "backbone1": "Cefepime (一般首選) /\nMeropenem (🔥重症休克首選)",
+    "backbone2": "Pip-Taz (小心併 Vanco 腎毒)",
+    "backboneOther": "Ceftazidime, Cefo-Sulb, Levofloxacin (多為併藥)",
+    "adjunctText": "【條件併 MRSA】休克／MRSA 風險加 Vancomycin 或 Teicoplanin（腎功能差或高風險優先 Teicoplanin / Linezolid）；【條件雙重抗 PsA】休克且高抗藥風險可暫併 Amikacin (95%) / Levofloxacin",
+    "consultDrugs": "無",
+    "notRecText": "Daptomycin（肺炎嚴禁）；Ertapenem / Ceftriaxone（無抗 PsA 活性）",
+    "durationCap": "7d",
+    "localAntibiogram": "本院 PsA (n=418): AMK 95%, FEP 91%, IPM 90%, CAZ 89%, CSL 85%, CIP 85%；S. aureus MRSA 36%",
+    "evidence": "IDSA/ATS HAP/VAP 2016; 台灣感染症醫學會 HAP/VAP 指引"
+  },
+  "BAC-06": {
+    "id": "BAC-06",
+    "category": "1. 呼吸道",
+    "siteLabel": "高度抗藥肺炎\n(pneumonia)",
+    "riskContext": "高度抗藥 MDRO\n(CRE/CRAB/DTR-PsA)",
+    "severity": "重症 / ICU",
+    "architecture": "組合處方\n(+ID 照會)",
+    "backbone1": "Meropenem (若未證實 CR 作為暫時主軸) 或 依帶原菌選下方新藥",
+    "backbone2": "Cefo-Sulb 高劑量 (3g/3g Q8H, 懷疑 CRAB) 或 Polymyxin B",
+    "backboneOther": "Minocycline (IV, CRAB), Imipenem/Cilastatin",
+    "adjunctText": "【條件併藥】CRAB 肺炎：高劑量 Sulbactam + Polymyxin B / Minocycline ± Inhaled Polymyxin E；MRSA 風險併 Linezolid / Teicoplanin",
+    "consultDrugs": "Zavicefta (KPC/OXA-48 CRE)、Zerbaxa 3g Q8H (DTR-PsA)、Fetroja (CRAB/MBL)、Emblaveo (MBL-CRE)",
+    "notRecText": "Daptomycin（肺炎嚴禁）；Imipenem-relebactam（本院未進口灰色參考）",
+    "durationCap": "7-14d",
+    "localAntibiogram": "本院 A. baumannii (n=128): COL 96%, CSL 74%, IPM 45% (CRAB 55%)；PsA CZT 75% (MDR 選擇性測試)；K. pneumoniae IPM 91%",
+    "evidence": "IDSA AMR Guidance 2024; ESCMID MDR-GNB 2022"
+  },
+  "BAC-07": {
+    "id": "BAC-07",
+    "category": "2. 心血管",
+    "siteLabel": "感染性心內膜炎\n(ie)",
+    "riskContext": "原生瓣膜 / 社區型",
+    "severity": "一般／重症",
+    "architecture": "組合處方\n(Bundle)",
+    "backbone1": "Ampicillin + Oxacillin (或 Cefazolin)",
+    "backbone2": "Ceftriaxone + Ampicillin (涵蓋鏈球菌/E. faecalis)",
+    "backboneOther": "Vancomycin (若有 MRSA 風險或 BL 過敏)",
+    "adjunctText": "【必要併藥】經驗性未明病原須同時覆蓋 S. aureus + 鏈球菌 + Enterococcus：Vancomycin (或 Teicoplanin) 併 Ceftriaxone 或 Ampi-Sulb；人工瓣膜 (PVE) 依指引加 Gentamicin/Rifampin（待培養調整）",
+    "consultDrugs": "無",
+    "notRecText": "Tigecycline（血中濃度低嚴禁）；單開 Cefazolin（漏掉 MRSA 及 Enterococcus）",
+    "durationCap": "28-42d",
+    "localAntibiogram": "本院 E. faecalis (n=472) PEN 99%, VAN 100%；S. aureus MRSA 36% (VAN/DAP 100%)；S. mitis PEN 43%, CTX 75%, VAN 100%",
+    "evidence": "ESC IE 2023; AHA/IDSA IE Guideline; Sanford 2026"
+  },
+  "BAC-08": {
+    "id": "BAC-08",
+    "category": "2. 心血管",
+    "siteLabel": "血管內裝置／動脈瘤感染\n(vascular)",
+    "riskContext": "院內 / 裝置相關",
+    "severity": "重症",
+    "architecture": "組合處方\n(Bundle)",
+    "backbone1": "Cefepime 或 Meropenem (涵蓋 GNB/PsA)",
+    "backbone2": "Pip-Taz",
+    "backboneOther": "Ceftriaxone (僅限社區型 Salmonella 黴菌性動脈瘤)",
+    "adjunctText": "【必要併抗 MRSA/CoNS】Vancomycin 或 Daptomycin (8-10 mg/kg) 或 Teicoplanin；儘速外科／心外清創或移除裝置",
+    "consultDrugs": "高度抗藥時照會 ID：Zavicefta / Zerbaxa / Fetroja",
+    "notRecText": "Tigecycline（血中濃度低死亡率升高）；單藥無抗 MRSA 覆蓋",
+    "durationCap": "28-42d",
+    "localAntibiogram": "本院 S. epidermidis (n=53) OXA 11% (MRSE 89%!), VAN/DAP/LNZ 100%；Salmonella CRO 69%, CIP 60%（動脈瘤務必追藥敏）",
+    "evidence": "AHA CIED Infection 2024; IDSA/Sanford 2026"
+  },
+  "BAC-09": {
+    "id": "BAC-09",
+    "category": "3. 泌尿道",
+    "siteLabel": "單純性膀胱炎\n(cystitis)",
+    "riskContext": "社區型",
+    "severity": "輕度",
+    "architecture": "單藥主軸\n(口服優先)",
+    "backbone1": "Cephalexin (PO) 或 Cefazolin (IV)",
+    "backbone2": "Cefoxitin / Flomoxef (ESBL 風險) 或 Amo-Clav (PO)",
+    "backboneOther": "Cefixime, Cefaclor, TMP-SMX, Fosfomycin (本院僅 IV), Pipemidic acid (末線)",
+    "adjunctText": "無需併藥；⚠️ 注意本院全院 E. coli CZO 55%、SXT 54%、CIP 53%，若近期曾反覆 UTI 或住院，優先選 Flomoxef / Cefoxitin / Cefixime",
+    "consultDrugs": "無",
+    "notRecText": "Moxifloxacin / Nemonoxacin（尿液濃度不足）；Tigecycline（尿液濃度低）；Pip-Taz / Meropenem（過度廣效）",
+    "durationCap": "3-5d",
+    "localAntibiogram": "本院全院 E. coli (n=1702): CZO 55%, SXT 54%, CIP 53%, FLO 95%（社區初發女性膀胱炎實際感受性高於全院均值）",
+    "evidence": "IDSA Uncomplicated UTI; 台灣泌尿道感染治療指引"
+  },
+  "BAC-10": {
+    "id": "BAC-10",
+    "category": "3. 泌尿道",
+    "siteLabel": "複雜性 UTI / 急性腎盂腎炎 / CAUTI\n(cuti_apn / cauti)",
+    "riskContext": "社區型",
+    "severity": "輕中度／重症",
+    "architecture": "單藥主軸",
+    "backbone1": "Ceftriaxone (或黃疸改 Cefotaxime)",
+    "backbone2": "Flomoxef 或 Cefoxitin (社區 ESBL 風險佳)",
+    "backboneOther": "Cefazolin (僅輕中度無抗藥史), Ertapenem (🔥休克或 ESBL 高風險), Amikacin (單劑/短期)",
+    "adjunctText": "【條件併藥】懷疑 Enterococcus（革蘭氏陽性球菌尿液鏡檢／導管）且主軸為頭孢時，評估改選 Ampi-Sulb 或短期併 Ampicillin/Vancomycin",
+    "consultDrugs": "無",
+    "notRecText": "Tigecycline / Moxifloxacin / Nemonoxacin（尿液濃度極低嚴禁）；Pip-Taz / Meropenem（社區無 PsA 風險勿常規用）",
+    "durationCap": "7-10d",
+    "localAntibiogram": "本院 E. coli: CRO 68%, FLO 95%, AMK 96%, ETP 99%；K. pneumoniae: CRO 80%, FLO 79%, ETP 91%；P. mirabilis: CRO 88%, ETP 100%",
+    "evidence": "IDSA cUTI 2025; EAU Urological Infections 2024; 台灣 UTI 指引"
+  },
+  "BAC-11": {
+    "id": "BAC-11",
+    "category": "3. 泌尿道",
+    "siteLabel": "複雜性 UTI / CAUTI\n(cuti_apn / cauti)",
+    "riskContext": "院內 / 照護相關\n(Hospital)",
+    "severity": "一般／重症",
+    "architecture": "單藥主軸",
+    "backbone1": "Cefepime (一般首選) /\nMeropenem (🔥重症休克首選)",
+    "backbone2": "Pip-Taz 或 Cefo-Sulb",
+    "backboneOther": "Ceftazidime, Levofloxacin/Ciprofloxacin (依藥敏), Amikacin",
+    "adjunctText": "【條件併藥】尿檢見 GPC 懷疑 VRE 時加 Fosfomycin / Linezolid（依藥敏）；置換導管",
+    "consultDrugs": "高度抗藥 (CRE/DTR-PsA) 照會 ID：Zavicefta / Zerbaxa / Fetroja / Emblaveo",
+    "notRecText": "Tigecycline / Moxifloxacin / Nemonoxacin（尿液濃度不足嚴禁）；高度抗藥 UTI 若用 Polymyxin 選 Colistin (Polymyxin E) 而非 Polymyxin B",
+    "durationCap": "7-10d",
+    "localAntibiogram": "本院 PsA: FEP 91%, IPM 90%, CAZ 89%, CIP 85%；E. coli: FEP 81%, CSL 96%, IPM 99%；E. cloacae: FEP 82%, IPM 86%",
+    "evidence": "IDSA cUTI 2025; IDSA AMR 2024"
+  },
+  "BAC-12": {
+    "id": "BAC-12",
+    "category": "3. 泌尿道",
+    "siteLabel": "急性前列腺炎\n(prostatitis)",
+    "riskContext": "社區型／院內",
+    "severity": "一般／重症",
+    "architecture": "單藥主軸",
+    "backbone1": "Ceftriaxone (住院起始) ➔ 轉 PO Levofloxacin / Ciprofloxacin",
+    "backbone2": "Levofloxacin 或 Ciprofloxacin (高前列腺穿透)",
+    "backboneOther": "TMP-SMX (PO 降階), Cefepime / Meropenem (院內或切片術後)",
+    "adjunctText": "無（若剛經直腸前列腺切片 TRUS-Bx 屬高 ESBL/FQ 抗藥風險，起始改 Ertapenem / Cefepime / Meropenem）",
+    "consultDrugs": "無",
+    "notRecText": "Cefazolin / Moxifloxacin / Tigecycline（前列腺或尿液穿透不足）",
+    "durationCap": "14d",
+    "localAntibiogram": "本院 E. coli CIP 53%、SXT 54%、CRO 68%、ETP 99%（住院起始勿單靠口服 FQ，須依培養降階）",
+    "evidence": "EAU Urological Infections 2024; Sanford 2026"
+  },
+  "BAC-13": {
+    "id": "BAC-13",
+    "category": "4. 腹腔內",
+    "siteLabel": "膽道感染 / 腹膜炎 / 腹腔膿瘍\n(biliary / peritonitis / iai_abscess)",
+    "riskContext": "社區型",
+    "severity": "輕中度",
+    "architecture": "組合處方\n(或單藥帶厭氧)",
+    "backbone1": "Ceftriaxone + Metronidazole (或黃疸改 Cefotaxime + Metronidazole)",
+    "backbone2": "Flomoxef 或 Cefoxitin (單藥含厭氧且抗社區 ESBL 佳)",
+    "backboneOther": "Ampi-Sulb, Amo-Clav (IV), Ertapenem (高 ESBL 風險)",
+    "adjunctText": "【必要併藥】選 Ceftriaxone / Cefotaxime / Cefazolin 時必併 Metronidazole（SBP 自發性細菌性腹膜炎例外：單開 Ceftriaxone/Cefotaxime 免併 Metronidazole）",
+    "consultDrugs": "無",
+    "notRecText": "Pip-Taz / Cefepime / Meropenem（輕中度社區 IAI 無院內風險不建議常規開立）",
+    "durationCap": "4-7d\n(引流後)",
+    "localAntibiogram": "本院 E. coli FLO 95%, CRO 68%, ETP 99%；K. pneumoniae CRO 80%, FLO 79%（黃疸膽道阻塞優先 Cefotaxime）",
+    "evidence": "SIS/IDSA cIAI 2024; AASLD SBP Guideline; 台灣 IAI 指引"
+  },
+  "BAC-14": {
+    "id": "BAC-14",
+    "category": "4. 腹腔內",
+    "siteLabel": "肝膿瘍\n(liver_abscess)",
+    "riskContext": "社區型\n(台灣 K. pneumoniae 高盛行)",
+    "severity": "輕中度／重症",
+    "architecture": "組合處方\n(Bundle)",
+    "backbone1": "Ceftriaxone + Metronidazole (或黃疸改 Cefotaxime + Metronidazole)",
+    "backbone2": "Flomoxef (涵蓋 K. pneumoniae + 厭氧)",
+    "backboneOther": "Ampi-Sulb, Ertapenem (ESBL 風險), Meropenem (🔥休克或懷疑轉移性腦膜炎/眼內炎)",
+    "adjunctText": "【必要併藥】未排除阿米巴肝膿瘍或厭氧菌前，建議併 Metronidazole（即使主軸已用 Flomoxef，若高度懷疑阿米巴仍須併 Metronidazole）；評估引流與眼底鏡檢查",
+    "consultDrugs": "無",
+    "notRecText": "Cefazolin（對台灣高毒力 K. pneumoniae 單用復發與併發症風險高）；Tigecycline（易合併菌血症）",
+    "durationCap": "14-28d",
+    "localAntibiogram": "本院 K. pneumoniae (n=648): CRO 80%, FLO 79%, ETP 91%（台灣社區肝膿瘍多為野生株 K1/K2 K. pneumoniae）",
+    "evidence": "台灣感染症醫學會肝膿瘍治療共識; Sanford 2026"
+  },
+  "BAC-15": {
+    "id": "BAC-15",
+    "category": "4. 腹腔內",
+    "siteLabel": "院內／重症腹腔感染\n(biliary / peritonitis / iai_abscess)",
+    "riskContext": "院內 / 照護相關\n(Hospital)",
+    "severity": "一般／重症",
+    "architecture": "單藥主軸\n(+條件抗VRE/厭氧)",
+    "backbone1": "Pip-Taz (一般) /\nMeropenem (🔥重症休克首選)",
+    "backbone2": "Cefepime + Metronidazole",
+    "backboneOther": "Cefo-Sulb, Imipenem/Cilastatin, Ceftazidime + Metronidazole",
+    "adjunctText": "【必要併藥】選 Cefepime / Ceftazidime / Ciprofloxacin 必併 Metronidazole；【條件併藥】腸穿孔休克／膽道支架／VRE 風險加 Daptomycin (10-12 mg/kg) 或 Linezolid 或 Tigecycline",
+    "consultDrugs": "高度抗藥 (CRE/DTR-PsA) 照會 ID：Zavicefta / Zerbaxa / Emblaveo（三者皆須併 Metronidazole！）",
+    "notRecText": "單開 Cefepime / Ceftazidime 未併 Metronidazole（漏厭氧菌）",
+    "durationCap": "7-10d",
+    "localAntibiogram": "本院 E. faecium VRE 54% (LNZ 96%)；E. coli CSL 96%, IPM 99%；PsA FEP 91%, IPM 90%",
+    "evidence": "SIS/IDSA cIAI 2024; WSES IAI 2024"
+  },
+  "BAC-16": {
+    "id": "BAC-16",
+    "category": "5. 腸胃道",
+    "siteLabel": "感染性腸炎 / 菌痢\n(gastroenteritis)",
+    "riskContext": "社區型\n(限重症/發燒血便/免疫不全)",
+    "severity": "中重度",
+    "architecture": "單藥主軸",
+    "backbone1": "Ceftriaxone (住院重症首選)",
+    "backbone2": "Azithromycin (PO, 涵蓋 Campylobacter/Shigella)",
+    "backboneOther": "Ciprofloxacin / Levofloxacin (依藥敏), Cefixime (PO)",
+    "adjunctText": "無（多數病毒性或輕度自限性腸炎不應開立抗生素）",
+    "consultDrugs": "無",
+    "notRecText": "Pip-Taz / Meropenem（社區腸炎過度廣效）",
+    "durationCap": "3-5d",
+    "localAntibiogram": "本院 Salmonella Enteritidis (n=45): CRO 69%, CAZ 71%, CIP 60%, SXT 56%（抗藥率高，重症住院務必追蹤藥敏！）",
+    "evidence": "IDSA Infectious Diarrhea 2017; Sanford 2026"
+  },
+  "BAC-17": {
+    "id": "BAC-17",
+    "category": "5. 腸胃道",
+    "siteLabel": "困難梭菌感染 (CDI)\n(cdi)",
+    "riskContext": "初發／復發／重症",
+    "severity": "輕中度／重症",
+    "architecture": "單藥主軸\n(口服限定)",
+    "backbone1": "Vancomycin (PO 125mg Q6H，院內代碼 VANCOV)",
+    "backbone2": "Fidaxomicin (PO 200mg Q12H，需照會 ID；復發率最低)",
+    "backboneOther": "Metronidazole (僅限非重症且無法使用前兩者時之替代)",
+    "adjunctText": "【猛爆性 CDI (Fulminant: 休克/巨結腸)】Vancomycin 500mg PO/NG Q6H ＋ IV Metronidazole 500mg Q8H（± Vancomycin 灌腸）",
+    "consultDrugs": "Fidaxomicin (Dificid，需照會 ID)",
+    "notRecText": "IV Vancomycin（腸腔濃度 0 完全無效！）；Ceftriaxone / Pip-Taz / Meropenem（惡化 CDI 嚴禁）",
+    "durationCap": "10d",
+    "localAntibiogram": "非傳統藥敏適用；IDSA 2021 更新將 Fidaxomicin 列為首選、PO Vancomycin 為可接受替代",
+    "evidence": "IDSA/SHEA CDI Focused Update 2021; ESCMID CDI 2021"
+  },
+  "BAC-18": {
+    "id": "BAC-18",
+    "category": "6. 血流/全身",
+    "siteLabel": "原發性血流感染 / 來源不明敗血症\n(pbsi / sepsis_unk)",
+    "riskContext": "社區型",
+    "severity": "一般／重症",
+    "architecture": "單藥主軸\n(+條件抗MRSA)",
+    "backbone1": "Ceftriaxone (一般) /\nErtapenem (高 ESBL 風險但無 PsA)",
+    "backbone2": "Ampi-Sulb 或 Amo-Clav (IV)",
+    "backboneOther": "Cefotaxime (黃疸替代), Cefazolin / Oxacillin (若高度懷疑 MSSA)",
+    "adjunctText": "【條件併藥】休克／懷疑 MRSA 加 Vancomycin 或 Teicoplanin 或 Daptomycin；懷疑非典型/恙蟲病（戶外史/焦痂）加 Doxycycline / IV Minocycline",
+    "consultDrugs": "無",
+    "notRecText": "Tigecycline（血中濃度低死亡率升高嚴禁）；Inhaled Colistin（無血中濃度）",
+    "durationCap": "7-14d",
+    "localAntibiogram": "本院 E. coli CRO 68%, ETP 99%；K. pneumoniae CRO 80%, ETP 91%；S. aureus MRSA 36%",
+    "evidence": "Surviving Sepsis Campaign 2021; Sanford 2026"
+  },
+  "BAC-19": {
+    "id": "BAC-19",
+    "category": "6. 血流/全身",
+    "siteLabel": "院內血流感染 / CRBSI / 敗血症\n(pbsi / crbsi / sepsis_unk)",
+    "riskContext": "院內 / 照護相關\n(Hospital)",
+    "severity": "一般／重症",
+    "architecture": "組合處方\n(Bundle)",
+    "backbone1": "Cefepime (一般) /\nMeropenem (🔥重症休克首選)",
+    "backbone2": "Pip-Taz 或 Cefo-Sulb",
+    "backboneOther": "Ceftazidime, Imipenem/Cilastatin",
+    "adjunctText": "【CRBSI 必要併抗 MRSA/CoNS】Vancomycin 或 Teicoplanin 或 Daptomycin (8-10 mg/kg，腎功能不佳優先 Teicoplanin/Daptomycin)；評估移除導管",
+    "consultDrugs": "高度抗藥 (CRE/CRAB/DTR-PsA) 照會 ID：Zavicefta / Zerbaxa / Fetroja / Emblaveo",
+    "notRecText": "Tigecycline（菌血症死亡率升高嚴禁）；Inhaled Colistin",
+    "durationCap": "7-14d",
+    "localAntibiogram": "本院 MRSE 89%, MRSA 36% (VAN/TEC/DAP 100%)；PsA FEP 91%, IPM 90%；E. coli IPM 99%, CSL 96%",
+    "evidence": "IDSA CRBSI; Surviving Sepsis Campaign 2021"
+  },
+  "BAC-20": {
+    "id": "BAC-20",
+    "category": "6. 血流/全身",
+    "siteLabel": "嗜中性球低下發燒\n(fn)",
+    "riskContext": "不分社區/院內\n(必涵蓋 PsA)",
+    "severity": "高風險／重症",
+    "architecture": "單藥主軸\n(+條件併藥)",
+    "backbone1": "Cefepime (非休克首選) /\nMeropenem (🔥休克或 ESBL 史首選)",
+    "backbone2": "Pip-Taz",
+    "backboneOther": "Ceftazidime (注意無 GPC 覆蓋), Cefo-Sulb, Imipenem/Cilastatin",
+    "adjunctText": "【條件併藥】休克／導管／黏膜炎／MRSA 帶原加 Vancomycin 或 Teicoplanin；腹痛／盲腸炎 (Typhlitis) 且主軸為 Cefepime/Ceftazidime 時併 Metronidazole",
+    "consultDrugs": "高度抗藥帶原照會 ID：Zavicefta / Zerbaxa / Fetroja / Emblaveo",
+    "notRecText": "Cefazolin / Ceftriaxone / Ertapenem / Ampi-Sulb / Moxifloxacin / Tigecycline（皆無抗 PsA 活性嚴禁！）",
+    "durationCap": "依 ANC 恢復",
+    "localAntibiogram": "本院 PsA FEP 91%, IPM 90%, CAZ 89%；E. coli FEP 81%, IPM 99%；K. pneumoniae FEP 88%, IPM 91%",
+    "evidence": "IDSA/NCCN Febrile Neutropenia 2024; ECIL-4"
+  },
+  "BAC-21": {
+    "id": "BAC-21",
+    "category": "7. 中樞神經",
+    "siteLabel": "急性細菌性腦膜炎\n(meningitis)",
+    "riskContext": "社區型",
+    "severity": "重症急症",
+    "architecture": "組合處方\n(Bundle)",
+    "backbone1": "Ceftriaxone 2g IV Q12H (腦膜炎高劑量)",
+    "backbone2": "Cefotaxime 2g IV Q4-6H (黃疸替代)",
+    "backboneOther": "Meropenem 2g IV Q8H (若懷疑 ESBL 或嚴重過敏替代評估)",
+    "adjunctText": "【必要併藥】① Vancomycin (涵蓋 PRSP/MRSA)；② 年齡 >50 歲、孕婦、酗酒或免疫不全必併 Ampicillin 2g Q4H (涵蓋 Listeria)；③ 評估 Dexamethasone（給第一劑抗生素前或同時）",
+    "consultDrugs": "無",
+    "notRecText": "Cefazolin / Ertapenem / Tigecycline / Daptomycin（BBB 穿透極差嚴禁）；Teicoplanin / Aminoglycosides（CSF 與腦實質穿透極差，全 CNS 部位同步禁用）",
+    "durationCap": "10-14d\n(Listeria 21d)",
+    "localAntibiogram": "本院 S. mitis/streptococci CTX 75-100%, VAN 100%；K. pneumoniae CRO 80%（台灣社區 K. pneumoniae 腦膜炎亦須留意）",
+    "evidence": "IDSA Bacterial Meningitis; ESCMID Bacterial Meningitis 2016"
+  },
+  "BAC-22": {
+    "id": "BAC-22",
+    "category": "7. 中樞神經",
+    "siteLabel": "腦膿瘍\n(brain_abscess)",
+    "riskContext": "社區型／耳鼻源性",
+    "severity": "重症",
+    "architecture": "組合處方\n(Bundle)",
+    "backbone1": "Ceftriaxone 2g IV Q12H",
+    "backbone2": "Cefotaxime 2g IV Q4-6H",
+    "backboneOther": "Meropenem 2g IV Q8H (院內/神外術後)",
+    "adjunctText": "【必要併藥】Metronidazole 500mg Q8H（中樞厭氧穿透極佳）＋【條件併藥】懷疑 S. aureus/MRSA（外傷／術後／血行）加 Vancomycin（或 Linezolid）",
+    "consultDrugs": "無",
+    "notRecText": "Cefazolin / Ertapenem / Tigecycline / Daptomycin / Aminoglycosides . Teicoplanin（CSF/腦實質穿透極差）",
+    "durationCap": "28-42d",
+    "localAntibiogram": "本院 S. anginosus (n=34) CTX 94%, PEN 97%, VAN 100%；S. constellatus (n=19) CTX 94%, AMP 100%",
+    "evidence": "ESCMID Brain Abscess 2024; Sanford 2026"
+  },
+  "BAC-23": {
+    "id": "BAC-23",
+    "category": "7. 中樞神經",
+    "siteLabel": "神外術後 / EVD / Shunt 感染\n(cns_postop)",
+    "riskContext": "院內 / 裝置相關",
+    "severity": "重症",
+    "architecture": "組合處方\n(Bundle)",
+    "backbone1": "Meropenem 2g IV Q8H (較不易誘發癲癇)",
+    "backbone2": "Cefepime 2g IV Q8H (留意癲癇/腎衰) 或 Ceftazidime 2g IV Q8H",
+    "backboneOther": "高度抗藥照會 ID 評估 Cefiderocol / Zavicefta",
+    "adjunctText": "【必要併抗 MRSA/CoNS】Vancomycin (目標 trough 15-20 或 AUC)；評估移除或置換 EVD/Shunt",
+    "consultDrugs": "高度抗藥 CRAB/CRE 照會 ID：Fetroja / Zavicefta（評估腦室內給藥）",
+    "notRecText": "Imipenem/Cilastatin（CNS 癲癇風險高避免）；Cefazolin / Ertapenem / Daptomycin（BBB 穿透差）；Teicoplanin / Aminoglycosides（CSF 與腦實質穿透極差，全 CNS 部位同步禁用）",
+    "durationCap": "14-21d",
+    "localAntibiogram": "本院 MRSE 89%、MRSA 36% (VAN 100%)；PsA FEP 91%, CAZ 89%；A. baumannii CRAB 55%",
+    "evidence": "IDSA Healthcare-Associated Ventriculitis and Meningitis 2017"
+  },
+  "BAC-24": {
+    "id": "BAC-24",
+    "category": "8. 皮膚軟組織",
+    "siteLabel": "單純蜂窩性組織炎\n(cellulitis)",
+    "riskContext": "社區型 (非化膿性)",
+    "severity": "輕中度",
+    "architecture": "單藥主軸",
+    "backbone1": "Cefazolin (IV 1-2g Q8H) 或 Cephalexin (PO)",
+    "backbone2": "Oxacillin (IV) 或 Dicloxacillin (PO)",
+    "backboneOther": "Amo-Clav, Ampi-Sulb, Ceftriaxone",
+    "adjunctText": "【條件加抗 MRSA】化膿性膿瘍／MRSA 帶原／治療失敗改或加 Vancomycin / Teicoplanin / Daptomycin（門診口服 MRSA 可選 TMP-SMX 95% 或 Doxycycline）",
+    "consultDrugs": "無",
+    "notRecText": "Pip-Taz / Cefepime / Meropenem（單純社區蜂窩性組織炎過度廣效）；Clindamycin 單藥（本院 GAS 僅 21%、GBS 47%！）",
+    "durationCap": "5-7d",
+    "localAntibiogram": "本院 GAS PEN 100% vs CLI 21%；GBS PEN 100% vs CLI 47%；S. aureus OXA 64%, SXT 95%, CLI 70%",
+    "evidence": "IDSA SSTI 2014; Sanford 2026"
+  },
+  "BAC-25": {
+    "id": "BAC-25",
+    "category": "8. 皮膚軟組織",
+    "siteLabel": "糖尿病足 / 壓瘡傷口感染\n(dfi)",
+    "riskContext": "社區型 vs 院內/慢性潰瘍",
+    "severity": "中重度",
+    "architecture": "單藥主軸\n(+條件抗MRSA)",
+    "backbone1": "社區中度：Ampi-Sulb / Amo-Clav\n院內或重度/缺血：Pip-Taz / Cefepime+Metro",
+    "backbone2": "社區：Ceftriaxone + Metronidazole 或 Ertapenem\n院內重症：Meropenem",
+    "backboneOther": "Cefo-Sulb, Moxifloxacin (社區替代)",
+    "adjunctText": "【條件併抗 MRSA】MRSA 史／化膿／重症加 Vancomycin / Teicoplanin / Daptomycin / Linezolid；儘早評估外科清創與血管灌流",
+    "consultDrugs": "高度抗藥照會 ID：Zavicefta / Zerbaxa / Fetroja",
+    "notRecText": "單開 Cefazolin（中重度 DFI 漏掉厭氧菌與 GNB）",
+    "durationCap": "7-14d\n(骨髓炎 42d)",
+    "localAntibiogram": "本院 S. aureus MRSA 36%；PsA FEP 91%, CSL 85%；E. coli FLO 95%, ETP 99%",
+    "evidence": "IWGDF/IDSA Diabetic Foot Infection 2023"
+  },
+  "BAC-26": {
+    "id": "BAC-26",
+    "category": "8. 皮膚軟組織",
+    "siteLabel": "壞死性筋膜炎 / STSS\n(nec_fasc) ★重點修正",
+    "riskContext": "多菌種／GAS／台灣海水・肝硬化風險",
+    "severity": "🔥 重症急症",
+    "architecture": "組合處方\n(Bundle — 嚴禁單開CLI!)",
+    "backbone1": "Pip-Taz (4.5g Q6H) 或 Meropenem (1g Q8H)",
+    "backbone2": "Cefepime + Metronidazole (或社區無院內史：Ceftriaxone + Metronidazole)",
+    "backboneOther": "Imipenem/Cilastatin",
+    "adjunctText": "【必要併藥：抗 MRSA ＋ 抑毒素】\n① 首選併藥：Linezolid 600mg IV Q12H（本院 GAS/GBS/MRSA 全數 100% 有效，同時涵蓋 MRSA＋抑制細菌外毒素，且免 Vanco 腎毒！）\n② 替代併藥：Vancomycin (或 Teicoplanin) ＋ Clindamycin（⚠️ 本院 GAS CLI 僅 21%，僅能作輔助不可單獨依賴！）\n③【台灣特殊暴露】肝硬化／生食海鮮／海水傷口懷疑 Vibrio/Aeromonas：主軸用 Ceftriaxone/Ceftazidime/Cefepime ＋ 必併 Doxycycline (或 IV Minocycline)！\n④ 緊急外科清創為最核心治療！",
+    "consultDrugs": "無（高度抗藥時再照會）",
+    "notRecText": "🚫 單開 Clindamycin（本院 GAS 抗藥 79%、無 GNB 覆蓋，絕對禁止當首選單藥！）；單開 Cefazolin（覆蓋嚴重不足）",
+    "durationCap": "14d+\n(清創穩定後)",
+    "localAntibiogram": "🚨 本院 115上實測：S. pyogenes CLI 僅 21%、S. dysgalactiae 30%、GBS 47%、S. aureus CLI 70%；相對地 Linezolid 對上述四菌全數 100% S！",
+    "evidence": "IDSA SSTI 2014; WSES NSTI 2018; 近年多篇實證支持 Linezolid 替代 Vanco+Clinda (CID/OFID 2022-2025); 台灣 Vibrio 壞死性筋膜炎共識"
+  },
+  "BAC-27": {
+    "id": "BAC-27",
+    "category": "9. 骨骼關節",
+    "siteLabel": "化膿性關節炎 / 骨髓炎 / PJI\n(septic_arthritis / osteomyelitis / pji)",
+    "riskContext": "社區型 vs 院內/人工關節",
+    "severity": "中重度",
+    "architecture": "組合處方\n(依風險調整)",
+    "backbone1": "社區無裝置：Cefazolin (或 Oxacillin) ± Ceftriaxone\n院內／PJI：Vancomycin/Teicoplanin/Daptomycin + Cefepime/Ceftriaxone",
+    "backbone2": "社區：Ampi-Sulb / Ceftriaxone\n院內：Pip-Taz / Meropenem + 抗 MRSA",
+    "backboneOther": "口服降階依藥敏：Levofloxacin, Ciprofloxacin, TMP-SMX, Dicloxacillin, Cephalexin, Fusidate Na (須併藥)",
+    "adjunctText": "【PJI / 院內必要併藥】涵蓋 MRSE/MRSA（Vancomycin / Teicoplanin / Daptomycin）；人工關節若為感受性葡萄球菌後續可評估併 Rifampin（待外科清創與培養）；⚠️ 不可在採檢深部骨/關節培養前盲開（除非休克）",
+    "consultDrugs": "高度抗藥照會 ID：Zavicefta / Zerbaxa / Fetroja",
+    "notRecText": "單開 Fusidate Na（極易產生抗藥性須併藥）；單開無抗 GNB 藥於院內/老年化膿性關節炎",
+    "durationCap": "關節炎 21d /\n骨髓炎・PJI 42d",
+    "localAntibiogram": "本院 S. aureus MRSA 36%, FUS 89%, SXT 95%；S. epidermidis MRSE 89% (VAN/DAP/LNZ 100%, TEC 87%)",
+    "evidence": "IDSA PJI / Native Vertebral Osteomyelitis; OVIVA Trial; Sanford 2026"
+  },
+  "BAC-28": {
+    "id": "BAC-28",
+    "category": "10. 人畜共通",
+    "siteLabel": "恙蟲病 / 斑疹傷寒 / Q 熱\n(scrub_q)",
+    "riskContext": "戶外草叢／動物接觸史",
+    "severity": "輕中度／重症",
+    "architecture": "單藥主軸",
+    "backbone1": "Doxycycline (PO 100mg Q12H)",
+    "backbone2": "Minocycline (IV 200mg LD → 100mg Q12H，NPO/重症首選)",
+    "backboneOther": "Azithromycin (孕婦／兒童安全首選)",
+    "adjunctText": "無（若尚未排除細菌性敗血症可短期併 Ceftriaxone 至排除）",
+    "consultDrugs": "無",
+    "notRecText": "所有 Beta-lactam（Ceftriaxone / Pip-Taz / Meropenem 對立克次體與 Coxiella 天然無效！）",
+    "durationCap": "7-14d",
+    "localAntibiogram": "非一般常規細菌培養菌種；台灣為恙蟲病高盛行區（金門/花東/南投/山區）",
+    "evidence": "台灣疾管署恙蟲病/Q熱臨床診治指引; Sanford 2026"
+  },
+  "BAC-29": {
+    "id": "BAC-29",
+    "category": "10. 人畜共通",
+    "siteLabel": "鉤端螺旋體病\n(lepto)",
+    "riskContext": "污水／農牧接觸史",
+    "severity": "輕中度／重症",
+    "architecture": "單藥主軸",
+    "backbone1": "Ceftriaxone (住院重症首選) 或 Doxycycline (輕症門診)",
+    "backbone2": "Ampicillin (IV) 或 Amoxicillin (PO)",
+    "backboneOther": "Minocycline (IV), Azithromycin (孕婦替代)",
+    "adjunctText": "無（留意給藥後 Jarisch-Herxheimer 反應）",
+    "consultDrugs": "無",
+    "notRecText": "Aminoglycosides / 傳統抗 MRSA 糖肽類（無效）",
+    "durationCap": "7d",
+    "localAntibiogram": "台灣颱風豪雨／農牧環境常見；住院重症首選 IV Ceftriaxone（效力同 Penicillin 且免 Q4H 給藥）",
+    "evidence": "WHO / Taiwan CDC Leptospirosis Guidelines; Sanford 2026"
+  },
+  "FUN-01": {
+    "id": "FUN-01",
+    "category": "黴菌感染",
+    "siteLabel": "念珠菌血症 / 侵襲性念珠菌\n(candidemia)",
+    "riskContext": "經驗性／搶先性／針對性",
+    "severity": "",
+    "architecture": "單藥主軸",
+    "backbone1": "Anidulafungin 或 Micafungin 或 Caspofungin (Echinocandin 類)",
+    "backbone2": "Fluconazole (僅限非重症、非嗜中性球低下、且無 azole 暴露史，或確認敏感降階)",
+    "backboneOther": "Liposomal Amphotericin B (孕婦／azoles+echinocandin 不耐受), AmB deoxycholate (專案進口)",
+    "adjunctText": "無（核心處置：移除中心靜脈導管、血培追蹤轉陰、眼底鏡檢查；確認敏感後 5-7 天可降階口服 Fluconazole）",
+    "consultDrugs": "無",
+    "notRecText": "Flucytosine 單藥（極易產生抗藥）；Voriconazole（對念珠菌血症相較 Fluconazole/Echinocandin 無優勢且毒性交互作用高）",
+    "durationCap": "血培陰轉後\n14d",
+    "localAntibiogram": "Caspofungin 肝硬化 Child B 須調 35mg QD；Anidulafungin 非肝腎代謝交互作用最少",
+    "evidence": "ECMM/ISHAM/ASM Global Candidiasis 2025; IDSA Candidiasis 2016"
+  },
+  "FUN-02": {
+    "id": "FUN-02",
+    "category": "黴菌感染",
+    "siteLabel": "腹腔內念珠菌感染\n(iai_candida)",
+    "riskContext": "重症腹腔穿孔／反覆手術",
+    "severity": "",
+    "architecture": "單藥主軸",
+    "backbone1": "Anidulafungin / Micafungin / Caspofungin",
+    "backbone2": "Fluconazole (非重症且敏感降階)",
+    "backboneOther": "Liposomal Amphotericin B",
+    "adjunctText": "必併外科清創／引流 (Source control) 與適當細菌抗生素",
+    "consultDrugs": "無",
+    "notRecText": "Flucytosine 單藥",
+    "durationCap": "14d+\n(視引流)",
+    "localAntibiogram": "須確認為深部無菌檢體或術中採檢，避免單純引流管定殖 (colonization) 過度治療",
+    "evidence": "ECMM/ISHAM 2025; IDSA Candidiasis 2016"
+  },
+  "FUN-03": {
+    "id": "FUN-03",
+    "category": "黴菌感染",
+    "siteLabel": "侵襲性肺麴菌病 (IPA)\n(ipa)",
+    "riskContext": "經驗性／搶先性 (GM/影像)／針對性",
+    "severity": "",
+    "architecture": "單藥主軸",
+    "backbone1": "Voriconazole (PO/IV; CrCl<50 避用 IV SBECD 改 PO) 或 Isavuconazole (需照會 ID)",
+    "backbone2": "Posaconazole (IV / 緩釋錠，須留意 QTc 與 SBECD)",
+    "backboneOther": "Liposomal Amphotericin B (孕婦首選或 Azole 禁忌/肝毒), Itraconazole (非重症降階)",
+    "adjunctText": "Voriconazole 須測血中谷濃度 TDM (目標 1-5.5 mg/L)；QT 延長者 Isavuconazole (會縮短 QT) 優於 Voriconazole",
+    "consultDrugs": "Isavuconazole (Cresemba，需照會 ID)",
+    "notRecText": "Fluconazole（對麴菌天然無效！）；Echinocandins 不建議作為 IPA 單藥一線首選",
+    "durationCap": "42-84d+",
+    "localAntibiogram": "本院 Cresemba 具 IV/PO 雙劑型且無環糊精免腎調；Vfend 留意肝毒、視幻覺與 CYP 交互作用",
+    "evidence": "IDSA Aspergillosis 2016; ESCMID-ECMM-ERS 2017; SECURE/Posaconazole RCT"
+  },
+  "FUN-04": {
+    "id": "FUN-04",
+    "category": "黴菌感染",
+    "siteLabel": "毛黴菌病\n(mucor)",
+    "riskContext": "糖尿病酮酸血症／血液腫瘤／鼻腦肺",
+    "severity": "",
+    "architecture": "單藥主軸\n(+緊急清創)",
+    "backbone1": "Liposomal Amphotericin B (5-10 mg/kg/day 高劑量)",
+    "backbone2": "Isavuconazole (需照會 ID，腎衰不耐受或口服降階)",
+    "backboneOther": "Posaconazole (IV / 緩釋錠，口服降階或替代)",
+    "adjunctText": "緊急外科清創＋矯正高血糖／酸中毒／減量免疫抑制劑",
+    "consultDrugs": "Isavuconazole (Cresemba，需照會 ID)",
+    "notRecText": "🚫 Voriconazole（毛黴菌天然抗藥嚴禁！）；Fluconazole / Itraconazole / Echinocandins 單藥（無效）",
+    "durationCap": "42d+\n(至影像消退)",
+    "localAntibiogram": "L-AmB (AMBI) 須積極監測血鉀、血鎂與腎功能",
+    "evidence": "ECMM/MSG-ERC Global Mucormycosis 2019"
+  },
+  "FUN-05": {
+    "id": "FUN-05",
+    "category": "黴菌感染",
+    "siteLabel": "黴菌性泌尿道感染\n(fungal_uti)",
+    "riskContext": "有症狀膀胱炎／腎盂腎炎\n(排除無症狀定殖)",
+    "severity": "",
+    "architecture": "單藥主軸",
+    "backbone1": "Fluconazole (PO/IV 200-400mg QD，尿液原型濃度極高)",
+    "backbone2": "Amphotericin B deoxycholate (專案進口 Fungizone，對 Fluconazole-R 念珠菌)",
+    "backboneOther": "Flucytosine (PO，須依腎功能大幅減量), Voriconazole (僅極少數敏感例外評估)",
+    "adjunctText": "優先拔除或更換導尿管；無症狀菌尿症（除嗜中性球低下或泌尿道侵入處置前）不需治療",
+    "consultDrugs": "無",
+    "notRecText": "🚫 Anidulafungin / Micafungin / Caspofungin / L-AmB / Posaconazole / Isavuconazole / Itraconazole（尿液活性濃度皆極低！）",
+    "durationCap": "14d",
+    "localAntibiogram": "本院 AmB deoxycholate (Fungizone) 非院內常備，須走專案進口流程",
+    "evidence": "IDSA Candidiasis 2016; ECMM/ISHAM 2025"
+  },
+  "FUN-06": {
+    "id": "FUN-06",
+    "category": "黴菌感染",
+    "siteLabel": "隱球菌腦膜炎\n(crypto_cns)",
+    "riskContext": "HIV / 移植 / 免疫不全 / 社區宿主",
+    "severity": "",
+    "architecture": "組合處方\n(Bundle)",
+    "backbone1": "Liposomal Amphotericin B (3-4 mg/kg QD) ＋ Flucytosine (25mg/kg Q6H)",
+    "backbone2": "AmB deoxycholate (專案進口) ＋ Flucytosine（誘導期）",
+    "backboneOther": "Fluconazole (800mg QD 鞏固期／維持期；僅無 AmB 時才作誘導替代)",
+    "adjunctText": "【必要併藥】誘導期（2 週）必併 Flucytosine（監測 CBC 骨髓抑制與腎功能）；【核心處置】反覆腰椎穿刺降腦壓 (ICP >25 cmH2O)",
+    "consultDrugs": "無",
+    "notRecText": "所有 Echinocandins（BBB 穿透差且隱球菌天然抗藥）；Itraconazole（CSF 穿透極差）",
+    "durationCap": "誘導 14d +\n鞏固 8w +\n維持 6-12m",
+    "localAntibiogram": "本院常備 AMBI (L-AmB) 與 FLUS (Flucytosine 500mg/tab)",
+    "evidence": "ECMM/ISHAM/ASM Global Cryptococcosis 2024; WHO 2022"
+  },
+  "FUN-07": {
+    "id": "FUN-07",
+    "category": "黴菌感染",
+    "siteLabel": "中樞神經麴菌／其他黴菌\n(cns_other_fungal)",
+    "riskContext": "免疫不全／鼻竇蔓延",
+    "severity": "",
+    "architecture": "單藥主軸",
+    "backbone1": "Voriconazole (CNS 穿透力最佳，須測 TDM)",
+    "backbone2": "Liposomal Amphotericin B (懷疑毛黴菌或 Azole 禁忌)",
+    "backboneOther": "Isavuconazole (需照會 ID), Posaconazole (次選)",
+    "adjunctText": "評估神經外科引流或清創",
+    "consultDrugs": "Isavuconazole (Cresemba，需照會 ID)",
+    "notRecText": "所有 Echinocandins（BBB 穿透極低）；Itraconazole（CSF 穿透極差）",
+    "durationCap": "42-84d+",
+    "localAntibiogram": "Voriconazole CrCl<50 避用 IV 改 PO 並追蹤 TDM",
+    "evidence": "IDSA Aspergillosis 2016; ESCMID-ECMM 2017"
+  },
+  "PROPH-01": {
+    "id": "PROPH-01",
+    "category": "手術預防",
+    "siteLabel": "一般潔淨／常規手術\n(proph_clean)",
+    "riskContext": "骨科／心外／神經／一般外科\n(劃刀前 60 分鐘內)",
+    "severity": "",
+    "architecture": "單藥主軸",
+    "backbone1": "Cefazolin 2g IV ST（體重 ≥120kg 用 3g）",
+    "backbone2": "無（非 SCAR 之輕微 Penicillin 過敏史仍優先選用 Cefazolin！）",
+    "backboneOther": "術中逾 4 小時或出血 >1500mL 追加 1 劑",
+    "adjunctText": "術後通常不需續給（潔淨手術 ≤24 小時，上限自動鎖定 ≤48 小時）",
+    "consultDrugs": "無",
+    "notRecText": "Ceftriaxone / Pip-Taz / Cefepime / Meropenem / Ertapenem（常規預防嚴禁）；無 MRSA 帶原不常規用 Vancomycin",
+    "durationCap": "術前單劑\n(≤24-48h)",
+    "localAntibiogram": "符合健保 10.1.8 第一線外科預防性抗生素規範；AAAAI 2022 指引已確認非嚴重 PCN 過敏可安全用 Cefazolin",
+    "evidence": "SHEA/IDSA/APIC SSI 2022; AAAAI Drug Allergy 2022; 台灣健保 10.1.8"
+  },
+  "PROPH-02": {
+    "id": "PROPH-02",
+    "category": "手術預防",
+    "siteLabel": "需涵蓋厭氧菌之手術\n(proph_anaerobe)",
+    "riskContext": "大腸直腸／GI／婦產科／頭頸部",
+    "severity": "",
+    "architecture": "組合處方\n(或單藥帶厭氧)",
+    "backbone1": "Cefazolin 2g ＋ Metronidazole 500mg IV",
+    "backbone2": "Cefoxitin 2g IV (術中每 2hr 追加) 或 Flomoxef 1g IV",
+    "backboneOther": "Ampi-Sulb 3g IV (頭頸／婦產／膽道)",
+    "adjunctText": "大腸直腸手術依外科常規評估術前口服腸道準備（Neomycin + Metronidazole）；Whipple 開放式手術若曾放膽道支架可依實證評估 Pip-Taz（須符合健保例外）",
+    "consultDrugs": "無",
+    "notRecText": "Meropenem / Cefepime / 常規 Ertapenem（非健保常規預防一線）",
+    "durationCap": "術前單劑\n(≤24-48h)",
+    "localAntibiogram": "符合台灣健保 10.1.8 第一線（Cefazolin+Metronidazole）與明文例外（Cefoxitin/Ampi-Sulb）",
+    "evidence": "SHEA/IDSA/APIC SSI 2022; JAMA 2023 Open Whipple RCT; 台灣健保 10.1.8"
+  },
+  "PROPH-03": {
+    "id": "PROPH-03",
+    "category": "手術預防",
+    "siteLabel": "嚴重 BL 過敏(休克/SCAR) 或 MRSA 帶原\n(proph_allergy)",
+    "riskContext": "心臟／人工關節／血管植入物",
+    "severity": "",
+    "architecture": "單藥或組合",
+    "backbone1": "Vancomycin 15mg/kg IV (劃刀前 60-120 分開始輸注) 或 Teicoplanin",
+    "backbone2": "需涵蓋 GNB 時併 Gentamicin 5mg/kg (單劑) 或 Ciprofloxacin",
+    "backboneOther": "需厭氧時加 Metronidazole（⚠️ 2022-2026 指引已逐步減少 Clindamycin 作為預防替代因抗藥與 CDI 風險）",
+    "adjunctText": "若僅為 MRSA 帶原（無 BL 過敏），心臟／關節手術須『Cefazolin ＋ Vancomycin』併用，不可單開 Vancomycin 漏掉 MSSA！",
+    "consultDrugs": "無",
+    "notRecText": "單開 Vancomycin 給無 BL 過敏之 MRSA 帶原者（對 MSSA 保護力不如 Cefazolin）；無指徵常規使用 Vancomycin",
+    "durationCap": "≤24-48h",
+    "localAntibiogram": "本院 S. aureus CLI 70%、GAS CLI 21%，嚴重過敏不建議單靠 Clindamycin；符合健保條件式給付",
+    "evidence": "SHEA/IDSA/APIC SSI 2022; ESCMID/EUCIC 2023; 台灣健保 10.1.8"
+  }
+}
+</script>
+<script type="application/json" id="csmuh-antibiogram-115h1">
+{"period": "民國115年上半年（大慶全院）", "gnb": {"headers": ["Organism", "菌株數", "AMK", "CZO", "FEP", "CSL", "CRO", "CAZ", "CIP", "COL", "ETP", "FLO", "IPM", "LVX", "SXT", "CZT"], "rows": [["Escherichia coli", 1702, 96, 55, 81, 96, 68, 69, 53, "", 99, 95, 99, "", 54, "0(0/16)"], ["Klebsiella pneumoniae ss. pneumoniae", 648, 98, 55, 88, 91, 80, 73, 76, "", 91, 79, 91, "", 71, "5(2/37)"], ["Pseudomonas aeruginosa", 418, 95, "", 91, 85, "", 89, 85, 98, "", "", 90, "", "", "75(25/33)"], ["Proteus mirabilis", 250, 98, 56, 98, 98, 88, 95, 72, "", 100, 87, 29, "", 56, ""], ["Stenotrophomonas maltophilia", 182, "", "", "", "", "", "", "", "", "", "", "", 86, 92, ""], ["Acinetobacter baumannii", 128, 61, "", 50, 74, 47, 51, 50, 96, "", "", 45, "", 58, ""], ["Serratia marcescens", 116, 97, 0, 97, 96, 87, 92, 83, "", 97, 95, 85, "", 93, ""], ["Citrobacter koseri", 110, 100, 89, 99, 99, 99, 99, 100, "", 100, 100, 100, "", 100, ""], ["Enterobacter cloacae", 84, 95, 1, 82, 82, "", "", 73, "", 85, 43, 86, "", 77, "0(0/2)"], ["Morganella morganii ss. morganii", 83, 94, 0, 100, 90, 89, 84, 81, "", 100, 64, 29, "", 78, ""], ["Klebsiella aerogenes", 65, 100, 2, 97, 99, "", "", 82, "", 95, 68, 75, "", 91, ""], ["Enterobacter hormaechei", 65, 97, 0, 70, 75, "", "", 75, "", 84, 39, 88, "", 83, ""], ["Chryseobacterium indologenes", 65, 0, "", 2, "", 0, 6, 35, "", "", "", 6, "", 82, ""], ["Klebsiella oxytoca", 54, 100, 4, 98, 92, 90, 94, 98, "", 96, 96, 87, "", 98, ""], ["Salmonella Enteritidis", 45, "", "", "", "", 69, 71, 60, "", "", "", "", "", 56, ""], ["Ralstonia sp.", 44, 2, "", 11, "", 98, 5, 98, "", "", "", 7, "", 98, ""], ["Acinetobacter nosocomialis", 43, 95, "", 91, 100, 69, 98, 91, 86, "", "", 35, "", 98, ""], ["Acinetobacter pittii", 36, 92, "", 86, 97, 22, 67, 78, 100, "", "", 89, "", 75, ""], ["Sphingomonas paucimobilis", 33, 64, "", 64, "", 58, 64, 70, "", "", "", 91, "", 82, ""], ["Elizabethkingia anophelis", 28, 0, "", 0, "", 0, 0, 57, "", "", "", 0, "", 89, ""]]}, "gpb": {"headers": ["Organism", "菌株數", "AMP", "CTX", "CLI", "DAP", "ERY", "FUS", "GEH", "LVX", "LNZ", "OXA", "PEN", "TEC", "TCY", "SXT", "VAN"], "rows": [["Enterococcus faecalis", 472, "", "", "", 71, 18, "", 60, "", 82, "", 99, 100, "", "", 100], ["Staphylococcus aureus ss. aureus", 472, "", "", 70, 100, 50, 89, "", "", 100, 64, 6, 100, 62, 95, 100], ["Enterococcus faecium", 384, "", "", "", 0, 9, "", 71, "", 96, "", 22, 70, "", "", 46], ["Streptococcus agalactiae", 249, 100, 100, 47, "", 46, "", "", 95, 100, "", 100, "", 18, "", 100], ["Streptococcus mitis", 56, 53, 75, "", "", "", "", "", 82, 100, "", 43, "", 63, "", 100], ["Staphylococcus epidermidis", 53, "", "", 60, 100, 39, 54, "", "", 100, 11, 6, 87, 64, 66, 100], ["Enterococcus avium", 48, "", "", "", "", 41, "", 92, "", 98, "", 60, 100, "", "", 100], ["Streptococcus anginosus", 34, 93, 94, "", "", "", "", "", 91, 97, "", 97, "", 35, "", 100], ["Enterococcus gallinarum", 33, "", "", "", 100, 86, "", 94, "", 97, "", 88, 100, "", "", 0], ["Enterococcus raffinosus", 29, "", "", "", 100, 50, "", 90, "", 97, "", 24, 100, "", "", 100], ["Enterococcus casseliflavus", 24, "", "", "", "", 25, "", 100, "", 100, "", 100, 100, "", "", 0], ["Streptococcus salivarius", 24, 46, 88, "", "", "", "", "", 92, 100, "", 25, "", 58, "", 100], ["Streptococcus constellatus", 19, 100, 94, 100, "", "", "", "", 100, 100, "", 95, "", 67, "", 100], ["Staphylococcus haemolyticus", 16, "", "", 25, 100, 19, 56, "", "", 100, 6, 0, 100, 44, 69, 100], ["Streptococcus pyogenes", 15, 100, 100, 21, "", 21, "", "", 87, 100, "", 100, "", 20, "", 100], ["Staphylococcus saprophyticus ss. saprophyticus", 13, "", "", 100, 100, 100, 0, "", "", 100, 15, 0, 100, 62, 92, 100], ["Streptococcus parasanguinis", 12, 25, 92, "", "", "", "", "", 83, 100, "", 25, "", 25, "", 100], ["Streptococcus sanguinis", 12, 25, 75, "", "", "", "", "", 92, 100, "", 17, "", 17, "", 100], ["Streptococcus dysgalactiae ss. dysgalactiae", 10, 100, 100, 30, "", 30, "", "", 100, 100, "", 100, "", 60, "", 100]]}}
 </script>
 <script type="application/json" id="csmuh-asa-drug-map">
 [
@@ -2882,12 +3565,159 @@
   .disagree-opt:hover { border-color: var(--primary); background: #f8fafc; }
   .master-table-scroll { max-height: 210px; overflow-y: auto; border: 1px solid var(--border); border-radius: 7px; margin-bottom: 10px; }
 
+  /* ===== v12 EVIDENCE BANNER, 1-CLICK BUNDLES, ADJUNCT ZONE & ANTIBIOGRAM ===== */
+  .evidence-bundle-box {
+    background: #ffffff;
+    border: 1.5px solid #93c5fd;
+    border-left: 5px solid #0f4c81;
+    border-radius: 10px;
+    padding: 12px 15px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow);
+  }
+  .ev-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 7px;
+  }
+  .ev-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .ev-rule-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 800;
+    background: #dbeafe;
+    color: #1e40af;
+    border: 1px solid #93c5fd;
+    padding: 2px 7px;
+    border-radius: 5px;
+  }
+  .ev-arch-pill {
+    font-size: 11px;
+    font-weight: 700;
+    background: #f3e8ff;
+    color: #6b21a8;
+    border: 1px solid #d8b4fe;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .ev-meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  @media (max-width: 760px) { .ev-meta-grid { grid-template-columns: 1fr; } }
+  .ev-meta-card {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 10px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--text);
+  }
+  .ev-meta-card.local { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
+  .ev-meta-card b { color: var(--primary); }
+  .ev-meta-card.local b { color: #92400e; }
+
+  .bundle-strip {
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px dashed #cbd5e1;
+  }
+  .bundle-strip-lbl {
+    font-size: 12px;
+    font-weight: 800;
+    color: #0f766e;
+    margin-bottom: 6px;
+  }
+  .bundle-btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .bundle-btn {
+    border: 1.5px solid #0d9488;
+    background: #f0fdfa;
+    color: #115e59;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.14s;
+    text-align: left;
+  }
+  .bundle-btn:hover { background: #0f766e; color: #fff; border-color: #0f766e; }
+  .bundle-btn small { display: block; font-size: 10.5px; font-weight: 500; opacity: 0.88; }
+
+  .tier-header.adjunct {
+    background: linear-gradient(90deg, #f0fdfa 0%, #ede9fe 100%);
+    color: #0f766e;
+    border: 1.5px solid #5eead4;
+  }
+  .drug-card.adjunct-card {
+    border: 1.5px solid #5eead4;
+    border-left: 4px solid #0d9488;
+    background: #fafffe;
+  }
+  .drug-card.adjunct-card.selected {
+    border-color: var(--green);
+    background: #f0fdf4;
+  }
+  .adj-role-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 5px;
+    margin-bottom: 6px;
+    background: #ccfbf1;
+    color: #115e59;
+    border: 1px solid #5eead4;
+  }
+  .adj-role-pill.required {
+    background: #ede9fe;
+    color: #5b21b6;
+    border-color: #c4b5fd;
+  }
+  .adj-role-pill.caution-adj {
+    background: #fef3c7;
+    color: #92400e;
+    border-color: #fcd34d;
+  }
+  .legend-chip.adjunct {
+    background: #ccfbf1;
+    color: #115e59;
+    border: 1px solid #5eead4;
+  }
+  .abg-table { width: 100%; border-collapse: collapse; font-size: 11px; background: #fff; }
+  .abg-table th, .abg-table td { padding: 4px 5px; border: 1px solid #e2e8f0; text-align: center; white-space: nowrap; }
+  .abg-table th { background: #1e293b; color: #fff; position: sticky; top: 0; }
+  .abg-table td:first-child { text-align: left; font-style: italic; font-weight: 700; position: sticky; left: 0; background: #f8fafc; }
+  .abg-hi { background: #dcfce7; color: #15803d; font-weight: 800; }
+  .abg-md { background: #fef3c7; color: #b45309; font-weight: 800; }
+  .abg-lo { background: #fee2e2; color: #b91c1c; font-weight: 800; }
+
+
 </style>
 </head>
 <body>
 
 <div class="demo-banner">
-  <span class="tag">PROTOTYPE v11 · CSMUH ASA Engine</span>
+  <span class="tag">PROTOTYPE v12 · Evidence + 115上抗菌譜 + ASA Engine</span>
   <span>適應症導向抗生素處方系統 (IBP) 互動展示原型 — 僅供院內流程討論與評估，非正式醫療醫囑系統</span>
 </div>
 
@@ -3245,6 +4075,7 @@
         <span class="legend-chip best">🥇 最推薦（第 1 順位）</span>
         <span class="legend-chip second">🥈 次推薦（第 2 順位）</span>
         <span class="legend-chip usable">🟢 可使用（第 3 順位起）</span>
+        <span class="legend-chip adjunct">➕ 必要／條件併藥</span>
         <span class="legend-chip consult">📨 需照會感染科</span>
         <span class="legend-chip notrec">🔴 不建議使用</span>
         <span class="legend-chip notimp">⬜ 未進口（參考）</span>
@@ -3268,6 +4099,9 @@
 
     <!-- Page 2 Pinned Active Regimen Card (Rendered ONLY in Renewal Mode; includes Antigravity Hook) -->
     <div id="pinnedRenewalContainer" data-antigravity-hook="empirical-to-targeted-escalation-engine"></div>
+
+    <!-- Page 2 Evidence, Local 115H1 Antibiogram & 1-Click Bundle Container (v12) -->
+    <div id="evidenceBundleContainer"></div>
 
     <div id="drugListContainer"></div>
   </section>
@@ -3473,6 +4307,7 @@
       <div class="tab-strip">
         <button class="tab-btn active" id="itTabSim" onclick="switchItTab('sim')">🧪 模擬 HIS 帶入資料</button>
         <button class="tab-btn" id="itTabMaster" onclick="switchItTab('master')">📊 院內主檔表（ASA / 菌株通則可匯入）</button>
+        <button class="tab-btn" id="itTabAbg" onclick="switchItTab('abg')">🧫 本院 115上抗菌譜</button>
         <button class="tab-btn" id="itTabSpec" onclick="switchItTab('spec')">📄 資訊室 / AI 整合規格書 (JSON)</button>
       </div>
 
@@ -3486,6 +4321,7 @@
           <button class="btn btn-sm btn-primary" style="background:#0369a1;" onclick="applyHisMockProfile('csmuh_deesc_psa_trim')">⬇️ CSMUH 降階＋停冗餘：Meropenem+Vanco → 感受性 PsA</button>
           <button class="btn btn-sm btn-primary" style="background:#0f766e;" onclick="applyHisMockProfile('csmuh_deesc_ecoli_wt')">⬇️ CSMUH 廣轉窄：Pip-Taz → 野生株 E. coli (Cefazolin)</button>
           <button class="btn btn-sm btn-danger" onclick="applyHisMockProfile('csmuh_esc_esbl_r')">🚨 CSMUH 紅燈升階 (R)：Ceftriaxone → ESBL+ E. coli</button>
+          <button class="btn btn-sm btn-danger" style="background:#991b1b;" onclick="applyHisMockProfile('v12_nec_fasc')">🦴 壞死性筋膜炎（v12 主軸＋抑毒素 Bundle）</button>
           <button class="btn btn-sm btn-light" onclick="applyHisMockProfile('clean_cap')">重設：正常社區型新開</button>
           <button class="btn btn-sm btn-light" style="border:1px solid #0284c7;" onclick="applyHisMockProfile('renew_cap_iv_to_po')">續開：CAP Amo-Clav Day 3 (轉 PO)</button>
           <button class="btn btn-sm btn-amber" onclick="applyHisMockProfile('renew_icu_day8_warn')">續開：Pip-Taz+Vanco Day 8 + 腎衰</button>
@@ -3605,6 +4441,29 @@
           </div>
           <textarea id="masterJsonEditor" rows="5" style="font-family:monospace; font-size:11px;" placeholder="點擊上方按鈕檢視 JSON 格式，或直接貼上院內 ASA 分階表 / 菌株通則表 JSON 陣列後按「套用」..."></textarea>
           <div id="masterImportStatus" style="font-size:11.5px; margin-top:4px; color:var(--text-muted);"></div>
+        </div>
+      </div>
+
+
+      <!-- TAB 3B: HOSPITAL 115H1 ANTIBIOGRAM -->
+      <div id="itPanelAbg" style="display:none;">
+        <div class="alert-box amber" style="margin-bottom:10px;">
+          <div>
+            <strong>🧫 本院 115 年上半年（大慶全院）菌株感受性統計 (%S)</strong>：綠 ≥85% ｜ 黃 60–84% ｜ 紅 &lt;60%。<br>
+            <span style="font-size:11.5px;">關鍵提醒：<i>S. pyogenes</i> CLI 僅 <b>21%</b>（Linezolid 100%）；<i>E. faecium</i> VAN 46%（DAP 標示 0% 係因 CLSI 僅設 SDD 斷點，須採 10–12 mg/kg 高劑量）；<i>A. baumannii</i> CRAB 55%（COL 96%, CSL 74%）。</span>
+          </div>
+        </div>
+        <div class="sim-group">
+          <h4>1. Gram-negative Bacteria（20 菌種）</h4>
+          <div style="max-height:220px; overflow:auto; border:1px solid var(--border); border-radius:6px;">
+            <table class="abg-table" id="abgGnbTable"></table>
+          </div>
+        </div>
+        <div class="sim-group">
+          <h4>2. Gram-positive Bacteria（19 菌種）</h4>
+          <div style="max-height:220px; overflow:auto; border:1px solid var(--border); border-radius:6px;">
+            <table class="abg-table" id="abgGpbTable"></table>
+          </div>
         </div>
       </div>
 
@@ -6150,15 +7009,186 @@ function checkCultureValidation() {
   return { status: "ok", mismatched: [], matched, unmatchedSites: [] };
 }
 
-// ================= RECOMMENDATION ENGINE =================
+// ================= v12 EVIDENCE RULEBOOK, 115H1 ANTIBIOGRAM & BUNDLES =================
+const IBP_RULEBOOK = JSON.parse(document.getElementById("ibp-evidence-rulebook").textContent);
+const CSMUH_ABG_115H1 = JSON.parse(document.getElementById("csmuh-antibiogram-115h1").textContent);
+
+function getMatchedRuleIdForContext(site, tier, severity) {
+  if (state.purpose === "prophylactic") {
+    return { clean: "PROPH-01", anaerobe: "PROPH-02", allergy: "PROPH-03" }[state.prophType] || "PROPH-01";
+  }
+  if (state.pathogen === "fungal") {
+    return {
+      candidemia: "FUN-01", iai_candida: "FUN-02", ipa: "FUN-03",
+      mucor: "FUN-04", fungal_uti: "FUN-05", crypto_cns: "FUN-06", cns_other_fungal: "FUN-07"
+    }[site] || "FUN-01";
+  }
+  if (site === "urti") return "BAC-01";
+  if (site === "pneumonia") {
+    if (tier === "advanced") return "BAC-06";
+    if (tier === "hospital") return "BAC-05";
+    if (state.aspiration) return "BAC-04";
+    return severity === "severe" ? "BAC-03" : "BAC-02";
+  }
+  if (site === "lung_abscess") return tier === "hospital" ? "BAC-05" : (tier === "advanced" ? "BAC-06" : "BAC-04");
+  if (site === "ie") return "BAC-07";
+  if (site === "vascular") return "BAC-08";
+  if (site === "cystitis") return tier === "community" ? "BAC-09" : "BAC-11";
+  if (site === "cuti_apn" || site === "cauti") return tier === "community" ? "BAC-10" : "BAC-11";
+  if (site === "prostatitis") return "BAC-12";
+  if (site === "liver_abscess") return tier === "community" ? "BAC-14" : "BAC-15";
+  if (site === "biliary" || site === "peritonitis" || site === "iai_abscess") return tier === "community" ? "BAC-13" : "BAC-15";
+  if (site === "gastroenteritis") return "BAC-16";
+  if (site === "cdi") return "BAC-17";
+  if (site === "pbsi" || site === "sepsis_unk") return tier === "community" ? "BAC-18" : "BAC-19";
+  if (site === "crbsi") return "BAC-19";
+  if (site === "fn") return "BAC-20";
+  if (site === "meningitis") return "BAC-21";
+  if (site === "brain_abscess") return "BAC-22";
+  if (site === "cns_postop") return "BAC-23";
+  if (site === "cellulitis") return "BAC-24";
+  if (site === "dfi") return "BAC-25";
+  if (site === "nec_fasc") return "BAC-26";
+  if (site === "septic_arthritis" || site === "osteomyelitis" || site === "pji") return "BAC-27";
+  if (site === "scrub_q" || site === "atypical_gen") return "BAC-28";
+  if (site === "lepto") return "BAC-29";
+  return null;
+}
+
+function getBundlesForContext(site, tier, severity) {
+  if (state.purpose === "prophylactic") {
+    if (state.prophType === "anaerobe") {
+      return [
+        { label: "Cefazolin + Metronidazole", sub: "健保 10.1.8 厭氧手術首選組合", drugs: ["Cefazolin", "Metronidazole"] }
+      ];
+    }
+    if (state.prophType === "allergy") {
+      return [
+        { label: "Cefazolin + Vancomycin", sub: "僅 MRSA 帶原（無 BL 過敏）涵蓋 MSSA+MRSA", drugs: ["Cefazolin", "Vancomycin"] },
+        { label: "Vancomycin + Gentamicin", sub: "嚴重 BL 過敏需涵蓋 GNB", drugs: ["Vancomycin", "Gentamicin"] }
+      ];
+    }
+    return [];
+  }
+  if (state.pathogen === "fungal") {
+    if (site === "crypto_cns") {
+      return [
+        { label: "Liposomal Amphotericin B + Flucytosine", sub: "隱球菌腦膜炎 2 週誘導期黃金組合", drugs: ["Liposomal Amphotericin B", "Flucytosine"] }
+      ];
+    }
+    return [];
+  }
+  if (site === "nec_fasc") {
+    return [
+      { label: "Pip-Taz + Linezolid（首選）", sub: "廣效主軸＋抗 MRSA＋抑毒素（本院 GAS/MRSA LNZ 100%）", drugs: ["Pip-Taz", "Linezolid"] },
+      { label: "Meropenem + Linezolid（休克首選）", sub: "重症休克主軸＋抗 MRSA＋抑毒素", drugs: ["Meropenem", "Linezolid"] },
+      { label: "Ceftriaxone + Doxycycline（海水/肝硬化）", sub: "台灣生食海鮮／海水暴露懷疑 Vibrio / Aeromonas", drugs: ["Ceftriaxone", "Doxycycline"] },
+      { label: "Cefepime + Metronidazole + Linezolid", sub: "抗 PsA＋厭氧＋抑毒素三聯組合", drugs: ["Cefepime", "Metronidazole", "Linezolid"] }
+    ];
+  }
+  if (site === "pneumonia" && tier === "community" && !state.aspiration) {
+    if (severity === "severe") {
+      return [
+        { label: "Ceftriaxone + Doxycycline", sub: "重症 CAP 首選組合（含非典型／Legionella 覆蓋）", drugs: ["Ceftriaxone", "Doxycycline"] },
+        { label: "Ceftriaxone + Azithromycin", sub: "重症 CAP 首選組合（IDSA 2019 推薦）", drugs: ["Ceftriaxone", "Azithromycin"] },
+        { label: "Ceftriaxone + Levofloxacin", sub: "重症 CAP（NPO 無法口服時 IV 雙藥組合）", drugs: ["Ceftriaxone", "Levofloxacin"] }
+      ];
+    }
+    return [
+      { label: "Amo-Clav + Doxycycline", sub: "輕中度住院 CAP 社區首選＋非典型涵蓋", drugs: ["Amo-Clav", "Doxycycline"] },
+      { label: "Ceftriaxone + Azithromycin", sub: "住院 CAP 經典雙藥組合", drugs: ["Ceftriaxone", "Azithromycin"] }
+    ];
+  }
+  if (site === "meningitis") {
+    return [
+      { label: "Ceftriaxone + Vancomycin", sub: "一般成人社區腦膜炎標準雙藥（Ceftriaxone 2g Q12H）", drugs: ["Ceftriaxone", "Vancomycin"] },
+      { label: "Ceftriaxone + Vancomycin + Ampicillin", sub: ">50歲／孕婦／免疫不全（加涵蓋 Listeria）", drugs: ["Ceftriaxone", "Vancomycin", "Ampicillin"] }
+    ];
+  }
+  if (site === "brain_abscess") {
+    return [
+      { label: "Ceftriaxone + Metronidazole", sub: "社區耳鼻源性腦膿瘍標準組合", drugs: ["Ceftriaxone", "Metronidazole"] },
+      { label: "Ceftriaxone + Metronidazole + Vancomycin", sub: "外傷／術後／血行懷疑 S. aureus/MRSA", drugs: ["Ceftriaxone", "Metronidazole", "Vancomycin"] }
+    ];
+  }
+  if (site === "cns_postop") {
+    return [
+      { label: "Meropenem + Vancomycin", sub: "神外術後 / EVD 感染首選（較不易誘發癲癇）", drugs: ["Meropenem", "Vancomycin"] },
+      { label: "Cefepime + Vancomycin", sub: "次選組合（留意腎衰／癲癇史）", drugs: ["Cefepime", "Vancomycin"] }
+    ];
+  }
+  if (site === "ie") {
+    return [
+      { label: "Ceftriaxone + Ampicillin", sub: "涵蓋鏈球菌＋E. faecalis（本院 PEN 99%）", drugs: ["Ceftriaxone", "Ampicillin"] },
+      { label: "Vancomycin + Ceftriaxone", sub: "經驗性同時涵蓋 MRSA / 鏈球菌 / HACEK", drugs: ["Vancomycin", "Ceftriaxone"] }
+    ];
+  }
+  if (site === "vascular" || site === "crbsi" || (tier === "hospital" && (site === "pbsi" || site === "sepsis_unk"))) {
+    return [
+      { label: (severity === "severe" ? "Meropenem" : "Cefepime") + " + Vancomycin", sub: "院內血流／裝置感染首選（本院 MRSE 89%, PsA FEP 91%）", drugs: [severity === "severe" ? "Meropenem" : "Cefepime", "Vancomycin"] },
+      { label: (severity === "severe" ? "Meropenem" : "Cefepime") + " + Teicoplanin", sub: "腎功能考量替代組合（減腎毒）", drugs: [severity === "severe" ? "Meropenem" : "Cefepime", "Teicoplanin"] }
+    ];
+  }
+  if ((site === "biliary" || site === "peritonitis" || site === "iai_abscess" || site === "liver_abscess") && tier === "community") {
+    return [
+      { label: "Ceftriaxone + Metronidazole", sub: "社區腹腔／肝膿瘍首選組合（黃疸可改 Cefotaxime）", drugs: ["Ceftriaxone", "Metronidazole"] },
+      { label: "Cefotaxime + Metronidazole", sub: "黃疸／膽道阻塞首選（腎代謝避膽泥）", drugs: ["Cefotaxime", "Metronidazole"] }
+    ];
+  }
+  if ((site === "biliary" || site === "peritonitis" || site === "iai_abscess") && tier === "hospital") {
+    return [
+      { label: "Cefepime + Metronidazole", sub: "院內腹腔抗 PsA＋厭氧雙藥組合", drugs: ["Cefepime", "Metronidazole"] }
+    ];
+  }
+  return [];
+}
+
+function applyRecommendedBundle(drugListJson) {
+  const drugs = JSON.parse(decodeURIComponent(drugListJson));
+  const val = checkCultureValidation();
+  if (val.status === "mismatch") { openMismatchModal(); return; }
+  const { notRec } = getRecommendations();
+  const blocked = drugs.filter(dn => notRec.some(x => x.name === dn));
+  if (blocked.length > 0) {
+    alert(`⚠️ 此組合含目前病人安全體質不建議品項（${blocked.join("、")}，例如過敏、懷孕或部位禁忌），請改選安全替代組合或單獨點選覆寫。`);
+    return;
+  }
+  state.cart = [];
+  drugs.forEach(dn => {
+    const isConsult = Boolean(DRUGS[dn] && DRUGS[dn].consultRequired);
+    const scExc = state.cart.map(c => findSpecialDualException(c.name, dn)).find(Boolean);
+    state.cart.push({
+      name: dn,
+      override: false,
+      overrideReason: "",
+      consultRequired: isConsult,
+      consultNote: isConsult ? "實證組合處方申請照會" : "",
+      specialComboNote: scExc ? `實證核准特殊雙藥併用：${scExc.title}` : "",
+      routeChoice: "",
+      renewalTag: ""
+    });
+  });
+  renderDrugs();
+  renderCart();
+}
+
+// ================= RECOMMENDATION ENGINE (v12 BACKBONE + ADJUNCT SPLIT) =================
 function getSingleSiteRules(site, tier) {
-  let rec = [], consultPool = [], notRec = [], alerts = [];
+  let rec = [], adjuncts = [], consultPool = [], notRec = [], alerts = [];
+  const addAdj = (name, role, required, cautionAdj) => {
+    if (!adjuncts.some(a => a.name === name)) {
+      adjuncts.push({ name, role, required: Boolean(required), cautionAdj: Boolean(cautionAdj) });
+    }
+  };
 
   if (state.pathogen === "fungal") {
     if (site === "candidemia" || site === "iai_candida") {
       rec = ["Anidulafungin", "Micafungin", "Caspofungin", "Fluconazole", "Liposomal Amphotericin B", "Amphotericin B deoxycholate"];
       if (site === "iai_candida") alerts.push({ type: "blue", text: "💡 腹腔內念珠菌感染 (IAC) 須合併引流／清創 (Source control)；Echinocandins 為重症首選。" });
-      notRec = [{ name: "Flucytosine", reason: "單獨使用極易產生抗藥性，不建議單藥治療念珠菌血症或 IAC。" }];
+      notRec = [
+        { name: "Flucytosine", reason: "單獨使用極易產生抗藥性，不建議單藥治療念珠菌血症或 IAC。" },
+        { name: "Voriconazole", reason: "對念珠菌血症相較 Fluconazole/Echinocandin 無優勢且毒性與交互作用較高。" }
+      ];
     } else if (site === "fungal_uti") {
       rec = ["Fluconazole", "Amphotericin B deoxycholate", "Flucytosine", "Voriconazole"];
       notRec = [
@@ -6177,17 +7207,20 @@ function getSingleSiteRules(site, tier) {
     } else if (site === "mucor") {
       rec = ["Liposomal Amphotericin B", "Posaconazole"];
       consultPool = ["Isavuconazole"];
-      alerts.push({ type: "amber", text: "⚠️ <strong>毛黴菌病 (Mucormycosis)</strong> 首選為 Liposomal Amphotericin B（高劑量）並評估外科清創。" });
+      alerts.push({ type: "amber", text: "⚠️ <strong>毛黴菌病 (Mucormycosis)</strong> 首選為 Liposomal Amphotericin B（高劑量 5-10 mg/kg/d）並緊急外科清創。" });
       notRec = [
         { name: "Voriconazole", reason: "毛黴菌 (Mucorales) 對 Voriconazole 天然具抗藥性，嚴禁使用。" },
         { name: "Fluconazole", reason: "Fluconazole 對毛黴菌 (Mucorales) 天然無效。" },
         { name: "Itraconazole", reason: "對毛黴菌 (Mucorales) 缺乏可靠臨床療效，不建議使用。" }
       ];
     } else if (site === "crypto_cns" || site === "cns_other_fungal") {
-      rec = site === "crypto_cns"
-        ? ["Liposomal Amphotericin B", "Flucytosine", "Fluconazole", "Voriconazole"]
-        : ["Voriconazole", "Liposomal Amphotericin B", "Posaconazole"];
-      if (site === "cns_other_fungal") consultPool = ["Isavuconazole"];
+      if (site === "crypto_cns") {
+        rec = ["Liposomal Amphotericin B", "Amphotericin B deoxycholate", "Fluconazole"];
+        addAdj("Flucytosine", "必併：隱球菌 2 週誘導期（25mg/kg Q6H，監測 CBC/腎功能）", true, false);
+      } else {
+        rec = ["Voriconazole", "Liposomal Amphotericin B", "Posaconazole"];
+        consultPool = ["Isavuconazole"];
+      }
       notRec = [
         { name: "Anidulafungin", reason: "無法有效穿透血腦屏障 (BBB)，CSF 濃度不足。" },
         { name: "Micafungin", reason: "無法有效穿透血腦屏障 (BBB)，CSF 濃度不足。" },
@@ -6195,7 +7228,7 @@ function getSingleSiteRules(site, tier) {
         { name: "Itraconazole", reason: "腦脊髓液 (CSF) 穿透力極差，不適用於中樞神經黴菌感染。" }
       ];
     }
-    return { rec, consultPool, notRec, alerts };
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
 
   // BACTERIA
@@ -6207,105 +7240,156 @@ function getSingleSiteRules(site, tier) {
       { name: "Pip-Taz", reason: "Beta-lactam 類對立克次體／恙蟲病／Q 熱天然無效。" },
       { name: "Meropenem", reason: "Beta-lactam 類對立克次體／恙蟲病／Q 熱天然無效。" }
     ];
-    return { rec, consultPool, notRec, alerts };
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
   if (site === "lepto") {
-    rec = ["Ceftriaxone", "Doxycycline", "Minocycline", "Ampicillin", "Amoxicillin", "Azithromycin"];
+    rec = ["Ceftriaxone", "Doxycycline", "Ampicillin", "Amoxicillin", "Minocycline", "Azithromycin"];
     alerts.push({ type: "blue", text: "💡 <strong>鉤端螺旋體病</strong>：重症住院首選 IV Ceftriaxone 或 Ampicillin；輕中度可選 Doxycycline / IV Minocycline。" });
-    return { rec, consultPool, notRec, alerts };
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
   if (site === "atypical_gen") {
     rec = ["Doxycycline", "Azithromycin", "Clarithromycin", "Minocycline", "Moxifloxacin", "Levofloxacin", "Ceftriaxone"];
     alerts.push({ type: "blue", text: "💡 非典型病原（<i>Mycoplasma</i> / <i>Chlamydia</i>）首選 <strong>Doxycycline</strong> 或 Azithromycin；若為 PID 請併 Ceftriaxone。" });
-    return { rec, consultPool, notRec, alerts };
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
   if (site === "cdi") {
     rec = ["Vancomycin", "Metronidazole"];
     consultPool = ["Fidaxomicin"];
-    alerts.push({ type: "blue", text: "💡 <strong>困難梭菌感染 (CDI)</strong> 首選 <strong>Fidaxomicin 200mg PO Q12H</strong>（需照會 ID）或 <strong>口服 Vancomycin 125mg Q6H</strong>（⚠️ IV Vancomycin 無效）。" });
+    alerts.push({ type: "blue", text: "💡 <strong>困難梭菌感染 (CDI)</strong> 首選 <strong>口服 Vancomycin 125mg Q6H (VANCOV)</strong> 或 <strong>Fidaxomicin 200mg PO Q12H</strong>（需照會 ID；⚠️ IV Vancomycin 無效）。猛爆性 CDI 須併 IV Metronidazole。" });
     notRec = [
       { name: "Ceftriaxone", reason: "非 CDI 治療藥物，易破壞腸道菌叢加重腹瀉與復發。" },
       { name: "Pip-Taz", reason: "非 CDI 治療藥物，廣效抗生素可能惡化 CDI。" },
       { name: "Meropenem", reason: "非 CDI 治療藥物，會破壞腸道厭氧菌保護層。" }
     ];
-    return { rec, consultPool, notRec, alerts };
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
   if (site === "gastroenteritis") {
     if (tier === "community") {
-      rec = ["Ceftriaxone", "Ciprofloxacin", "Azithromycin", "Levofloxacin", "Cefixime", "Metronidazole"];
-      alerts.push({ type: "blue", text: "💡 多數急性腸胃炎為病毒性或自限性；僅於發燒、血便、菌血症疑慮或免疫不全時開立抗生素。" });
+      rec = ["Ceftriaxone", "Azithromycin", "Ciprofloxacin", "Levofloxacin", "Cefixime"];
+      alerts.push({ type: "blue", text: "💡 多數急性腸胃炎為病毒性或自限性；本院 115上 <i>Salmonella Enteritidis</i> CRO 69%、CIP 60%，重症住院務必追藥敏。" });
       notRec = [
         { name: "Pip-Taz", reason: "一般社區型腸炎無需抗綠膿桿菌廣效覆蓋。" },
         { name: "Meropenem", reason: "一般社區型腸炎避免過度使用 Carbapenem。" }
       ];
     } else if (tier === "hospital") {
-      rec = ["Ceftriaxone", "Cefepime", "Pip-Taz", "Ceftazidime", "Ciprofloxacin", "Levofloxacin", "Meropenem", "Metronidazole"];
+      rec = ["Ceftriaxone", "Cefepime", "Pip-Taz", "Ceftazidime", "Ciprofloxacin", "Levofloxacin", "Meropenem"];
     } else {
-      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Metronidazole"];
+      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B"];
       consultPool = [...ADV_NOVEL_BAC];
     }
-    return { rec, consultPool, notRec, alerts };
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
   if (site === "urti") {
     if (tier === "community") {
-      rec = ["Amo-Clav", "Amoxicillin", "Ampi-Sulb", "Cephalexin", "Cefaclor", "Cefazolin", "Ceftriaxone", "Azithromycin", "Clarithromycin", "Doxycycline", "Minocycline", "Cefixime", "Moxifloxacin", "Levofloxacin"];
-      alerts.push({ type: "blue", text: "💡 多數上呼吸道感染為病毒性，請確認符合細菌性適應症後再開立。" });
+      rec = ["Amo-Clav", "Amoxicillin", "Ampi-Sulb", "Cephalexin", "Cefaclor", "Cefazolin", "Ceftriaxone", "Azithromycin", "Doxycycline"];
+      alerts.push({ type: "blue", text: "💡 多數 URTI 為病毒性勿開立抗生素；本院 115上 GAS 對 PEN/AMP 100%，但 CLI 與 ERY 僅 21%，咽扁桃腺炎避免以巨環類／Clindamycin 作首選。" });
       notRec = [
         { name: "Pip-Taz", reason: "上呼吸道感染不建議常規開立抗綠膿桿菌廣效藥物。" },
         { name: "Meropenem", reason: "上呼吸道感染禁止過度使用後線 Carbapenem。" },
-        { name: "Daptomycin", reason: "不適用於呼吸道感染。" }
+        { name: "Daptomycin", reason: "不適用於呼吸道感染。" },
+        { name: "Clindamycin", reason: "本院 115上 GAS 對 Clindamycin 感受性僅 21%，不建議用於上呼吸道鏈球菌感染。" }
       ];
     } else if (tier === "hospital") {
-      rec = ["Pip-Taz", "Cefepime", "Ceftazidime", "Amo-Clav", "Ampi-Sulb", "Levofloxacin", "Vancomycin", "Teicoplanin"];
+      rec = ["Pip-Taz", "Cefepime", "Ceftazidime", "Amo-Clav", "Ampi-Sulb", "Levofloxacin"];
+      addAdj("Vancomycin", "條件併藥：懷疑 MRSA 時併用", false, false);
+      addAdj("Teicoplanin", "條件併藥：懷疑 MRSA 時併用", false, false);
     } else {
-      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Vancomycin", "Teicoplanin"];
+      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B"];
       consultPool = [...ADV_NOVEL_BAC];
     }
-    return { rec, consultPool, notRec, alerts };
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
   if (site === "pneumonia" || site === "lung_abscess") {
     const needAnaerobe = site === "lung_abscess" || (site === "pneumonia" && state.aspiration);
     if (tier === "community") {
       if (needAnaerobe) {
-        rec = ["Ampi-Sulb", "Amo-Clav", "Flomoxef", "Ceftriaxone", "Cefotaxime", "Metronidazole", "Moxifloxacin", "Doxycycline", "Minocycline", "Ertapenem", "Cefazolin", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Linezolid"];
-        alerts.push({ type: "blue", text: site === "lung_abscess" ? "💡 <strong>肺膿瘍 / 膿胸</strong>需涵蓋厭氧菌，已優先排列厭氧覆蓋選項。" : "💡 已勾選「吸入性肺炎」：優先排列厭氧菌覆蓋藥物（可併 Doxycycline 涵蓋非典型）。" });
+        rec = ["Ampi-Sulb", "Amo-Clav", "Ceftriaxone", "Cefotaxime", "Flomoxef", "Moxifloxacin", "Ertapenem"];
+        addAdj("Metronidazole", "必併：選 Ceftriaxone / Cefotaxime 為主軸時必併厭氧覆蓋", true, false);
+        addAdj("Doxycycline", "條件併藥：需同時覆蓋非典型病原時併用", false, false);
+        alerts.push({ type: "blue", text: site === "lung_abscess" ? "💡 <strong>肺膿瘍 / 膿胸</strong>需涵蓋厭氧菌並評估引流；本院 <i>S. anginosus/constellatus</i> PEN/AMP 93–100%。" : "💡 已勾選「吸入性肺炎」：優先排列自帶厭氧覆蓋之 Ampi-Sulb / Amo-Clav；選 Ceftriaxone 請併下方 Metronidazole。" });
+        notRec = [
+          { name: "Daptomycin", reason: "會被肺泡表面張力素 (Pulmonary surfactant) 去活化，嚴禁使用於肺炎或肺膿瘍。" },
+          { name: "Clindamycin", reason: "本院 115上鏈球菌 CLI 抗藥率高（GAS 21%、GBS 47%）且缺乏 GNB 覆蓋，不建議單開。" },
+          { name: "Pip-Taz", reason: "社區型無院內/PsA 風險，不建議常規開立抗綠膿桿菌廣效藥物。" },
+          { name: "Cefepime", reason: "社區型無院內/PsA 風險，不建議常規開立抗綠膿桿菌廣效藥物。" },
+          { name: "Meropenem", reason: "社區型無院內/PsA 風險，避免過度使用後線 Carbapenem。" }
+        ];
+      } else if (state.severity === "severe") {
+        // BAC-03 (with user's exact revisions: Doxycycline + Teicoplanin!)
+        rec = ["Ceftriaxone", "Ampi-Sulb", "Amo-Clav", "Cefotaxime", "Ertapenem"];
+        addAdj("Doxycycline", "必併：重症 CAP 非典型／Legionella 覆蓋（不可單開 Beta-lactam）", true, false);
+        addAdj("Azithromycin", "必併：重症 CAP 非典型／Legionella 覆蓋（IDSA 首選之一）", true, false);
+        addAdj("Levofloxacin", "必併：重症 CAP 非典型覆蓋（NPO 無法口服時 IV 優選）", true, false);
+        addAdj("Moxifloxacin", "必併：重症 CAP 非典型覆蓋（IV/PO 雙劑型）", true, false);
+        addAdj("Vancomycin", "條件併藥：懷疑重症 MRSA 肺炎時併用（本院 MRSA 36%）", false, false);
+        addAdj("Teicoplanin", "條件併藥：懷疑重症 MRSA 肺炎時併用（腎功能考量優選）", false, false);
+        addAdj("Linezolid", "條件併藥：懷疑重症 MRSA 肺炎或需抑毒素時併用（100% S）", false, false);
+        notRec = [
+          { name: "Daptomycin", reason: "會被肺泡表面張力素 (Pulmonary surfactant) 去活化，嚴禁使用於肺炎。" },
+          { name: "Pip-Taz", reason: "社區型無院內/PsA 風險，不建議常規開立抗綠膿桿菌廣效藥物。" },
+          { name: "Cefepime", reason: "社區型無院內/PsA 風險，不建議常規開立抗綠膿桿菌廣效藥物。" },
+          { name: "Meropenem", reason: "社區型無院內/PsA 風險，避免過度使用後線 Carbapenem。" }
+        ];
       } else {
-        rec = ["Ceftriaxone", "Amo-Clav", "Ampi-Sulb", "Cefotaxime", "Doxycycline", "Azithromycin", "Clarithromycin", "Minocycline", "Moxifloxacin", "Nemonoxacin", "Levofloxacin", "Amoxicillin", "Cefaclor", "Cefixime", "Cefazolin", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Linezolid"];
+        // BAC-02 Mild/Moderate CAP
+        rec = ["Amo-Clav", "Ceftriaxone", "Ampi-Sulb", "Cefotaxime", "Moxifloxacin", "Nemonoxacin", "Levofloxacin", "Amoxicillin", "Cefaclor", "Cefixime"];
+        addAdj("Doxycycline", "建議併藥：涵蓋非典型病原（黴漿菌／披衣菌／退伍軍人菌）", false, false);
+        addAdj("Azithromycin", "建議併藥：涵蓋非典型病原", false, false);
+        addAdj("Minocycline", "條件併藥：NPO 無法口服時取代 Doxycycline 靜脈覆蓋非典型", false, false);
+        addAdj("Clarithromycin", "條件併藥：非典型病原替代（留意 CYP3A4 與 QT）", false, false);
+        notRec = [
+          { name: "Daptomycin", reason: "會被肺泡表面張力素 (Pulmonary surfactant) 去活化，嚴禁使用於肺炎。" },
+          { name: "Pip-Taz", reason: "社區型無院內/PsA 風險，不建議常規開立抗綠膿桿菌廣效藥物。" },
+          { name: "Cefepime", reason: "社區型無院內/PsA 風險，不建議常規開立抗綠膿桿菌廣效藥物。" },
+          { name: "Meropenem", reason: "社區型無院內/PsA 風險，避免過度使用後線 Carbapenem。" }
+        ];
       }
-      notRec = [
-        { name: "Daptomycin", reason: "會被肺泡表面張力素 (Pulmonary surfactant) 去活化，嚴禁使用於肺炎或肺膿瘍。" },
-        { name: "Pip-Taz", reason: "社區型無院內/抗藥風險，不建議常規開立抗綠膿桿菌廣效藥物。" },
-        { name: "Cefepime", reason: "社區型無院內/抗藥風險，不建議常規開立抗綠膿桿菌廣效藥物。" },
-        { name: "Meropenem", reason: "社區型無院內/抗藥風險，避免過度使用後線 Carbapenem。" }
-      ];
     } else if (tier === "hospital") {
-      rec = ["Cefepime", "Cefo-Sulb", "Pip-Taz", "Ceftazidime", "Levofloxacin", "Meropenem", "Imipenem/Cilastatin", "Minocycline", "Metronidazole", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Linezolid"];
-      notRec = [{ name: "Daptomycin", reason: "會被肺泡表面張力素 (Pulmonary surfactant) 去活化，嚴禁使用於肺炎或肺膿瘍。" }];
+      rec = ["Cefepime", "Pip-Taz", "Ceftazidime", "Cefo-Sulb", "Meropenem", "Imipenem/Cilastatin", "Ceftaroline"];
+      addAdj("Vancomycin", "條件併藥：休克／MRSA 風險併用（本院 MRSA 36%）", false, false);
+      addAdj("Teicoplanin", "條件併藥：MRSA 覆蓋（腎功能不佳優先於 Vancomycin）", false, false);
+      addAdj("Linezolid", "條件併藥：MRSA 肺炎（肺泡穿透佳、免腎毒）", false, false);
+      addAdj("Amikacin", "條件併藥：休克高抗藥風險短期雙重抗 PsA（本院 PsA AMK 95%）", false, false);
+      addAdj("Levofloxacin", "條件併藥：休克雙重抗 PsA 或非典型覆蓋", false, false);
+      addAdj("Metronidazole", "條件併藥：合併吸入性／肺膿瘍且主軸無厭氧活性時併用", false, false);
+      notRec = [
+        { name: "Daptomycin", reason: "會被肺泡表面張力素 (Pulmonary surfactant) 去活化，嚴禁使用於肺炎。" },
+        { name: "Ertapenem", reason: "無抗 P. aeruginosa 活性，不適用於院內肺炎 HAP/VAP。" },
+        { name: "Ceftriaxone", reason: "無抗 P. aeruginosa 活性，不適用於院內肺炎 HAP/VAP。" }
+      ];
     } else {
-      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Inhaled Polymyxin E", "Minocycline", "Cefo-Sulb", "Metronidazole", "Vancomycin", "Teicoplanin", "Linezolid"];
+      rec = ["Meropenem", "Cefo-Sulb", "Polymyxin B", "Minocycline", "Imipenem/Cilastatin"];
+      addAdj("Inhaled Polymyxin E", "條件併藥：重症 CRAB / MDR-PsA 肺炎併用全身性用藥（局部霧化）", false, false);
+      addAdj("Linezolid", "條件併藥：高度抗藥併 MRSA 肺炎風險", false, false);
+      addAdj("Teicoplanin", "條件併藥：高度抗藥併 MRSA 風險", false, false);
+      addAdj("Vancomycin", "條件併藥：高度抗藥併 MRSA 風險", false, false);
       consultPool = [...ADV_NOVEL_BAC];
-      notRec = [{ name: "Daptomycin", reason: "會被肺泡表面張力素 (Pulmonary surfactant) 去活化，嚴禁使用於肺炎或肺膿瘍。" }];
+      notRec = [{ name: "Daptomycin", reason: "會被肺泡表面張力素 (Pulmonary surfactant) 去活化，嚴禁使用於肺炎。" }];
     }
-    return { rec, consultPool, notRec, alerts };
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
   if (site === "cystitis" || site === "cuti_apn" || site === "cauti" || site === "prostatitis") {
     if (tier === "community") {
-      rec = site === "cystitis"
-        ? ["Cefazolin", "Cephalexin", "Cefoxitin", "Flomoxef", "Cefaclor", "Cefixime", "TMP-SMX", "Amo-Clav", "Amoxicillin", "Fosfomycin", "Ceftriaxone", "Gentamicin", "Pipemidic Acid"]
-        : ["Cefazolin", "Ceftriaxone", "Cefotaxime", "Cefoxitin", "Flomoxef", "Cefixime", "TMP-SMX", "Amikacin", "Gentamicin", "Ertapenem", "Cephalexin", "Vancomycin", "Teicoplanin", "Linezolid"];
-      if (site === "prostatitis") {
-        rec = ["Ceftriaxone", "Levofloxacin", "Ciprofloxacin", "TMP-SMX", "Cefazolin", "Cefotaxime", "Ertapenem"];
-        alerts.push({ type: "blue", text: "💡 急性前列腺炎需考量前列腺組織穿透力（FQ / TMP-SMX / 3GC 較佳）。" });
+      if (site === "cystitis") {
+        rec = ["Cephalexin", "Cefazolin", "Cefoxitin", "Flomoxef", "Amo-Clav", "Cefixime", "Cefaclor", "TMP-SMX", "Fosfomycin", "Pipemidic Acid"];
+      } else if (site === "prostatitis") {
+        rec = ["Ceftriaxone", "Levofloxacin", "Ciprofloxacin", "TMP-SMX", "Cefotaxime", "Ertapenem"];
+        alerts.push({ type: "blue", text: "💡 急性前列腺炎須考量前列腺穿透力；本院全院 E. coli CIP 53%、CRO 68%，住院起始先用針劑並依培養降階口服 FQ。" });
+      } else {
+        rec = ["Ceftriaxone", "Flomoxef", "Cefoxitin", "Cefotaxime", "Cefazolin", "Ertapenem", "Amikacin", "Cefixime", "TMP-SMX"];
+        addAdj("Ampicillin", "條件併藥：尿液鏡檢見 GPC 懷疑 Enterococcus 且主軸為頭孢時評估併用", false, false);
       }
       notRec = [
-        { name: "Tigecycline", reason: "血中與尿液排泄濃度極低，泌尿道感染與菌血症失敗率極高。" },
+        { name: "Tigecycline", reason: "血中與尿液排泄濃度極低，泌尿道感染失敗率極高。" },
         { name: "Moxifloxacin", reason: "主要經肝膽代謝，尿液活性濃度不足，不適用於 UTI。" },
         { name: "Nemonoxacin", reason: "尿液排泄濃度低，不適用於泌尿道感染。" },
-        { name: "Pip-Taz", reason: "社區型 UTI 無 MDR 風險，不建議直接開立 Anti-PsA 藥物。" },
+        { name: "Pip-Taz", reason: "社區型 UTI 無 PsA/MDR 風險，不建議直接開立 Anti-PsA 藥物。" },
         { name: "Meropenem", reason: "社區型 UTI 無 MDR 風險，請先選用窄效首選藥物。" }
       ];
     } else if (tier === "hospital") {
-      rec = ["Pip-Taz", "Cefepime", "Cefo-Sulb", "Ceftazidime", "Levofloxacin", "Ciprofloxacin", "Meropenem", "Imipenem/Cilastatin", "Fosfomycin", "Vancomycin", "Teicoplanin", "Linezolid"];
+      rec = ["Cefepime", "Pip-Taz", "Cefo-Sulb", "Ceftazidime", "Meropenem", "Imipenem/Cilastatin", "Levofloxacin", "Ciprofloxacin", "Amikacin"];
+      addAdj("Fosfomycin", "條件併藥：尿檢見 GPC 懷疑 VRE 時依藥敏評估", false, false);
+      addAdj("Linezolid", "條件併藥：確認或高度懷疑 VRE UTI 時依藥敏評估", false, false);
       notRec = [
         { name: "Tigecycline", reason: "血中與尿液排泄濃度極低，泌尿道感染治療失敗率極高。" },
         { name: "Moxifloxacin", reason: "尿液活性濃度不足，不適用於 UTI。" },
@@ -6317,63 +7401,111 @@ function getSingleSiteRules(site, tier) {
       notRec = [
         { name: "Tigecycline", reason: "血中與尿液排泄濃度極低，泌尿道感染治療失敗率極高。" },
         { name: "Moxifloxacin", reason: "尿液活性濃度不足，不適用於 UTI。" },
-        { name: "Nemonoxacin", reason: "尿液排泄濃度低，不適用於 UTI。" }
+        { name: "Nemonoxacin", reason: "尿液排泄濃度低，不適用於 UTI。" },
+        { name: "Polymyxin B", reason: "尿液原型排泄濃度極低；高度抗藥 UTI 應優先選用 Colistin (Polymyxin E) 或新型 BL/BLI。" }
       ];
     }
-    return { rec, consultPool, notRec, alerts };
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
   if (site === "biliary" || site === "peritonitis" || site === "iai_abscess" || site === "liver_abscess") {
     if (tier === "community") {
-      rec = ["Cefoxitin", "Flomoxef", "Ceftriaxone", "Cefotaxime", "Metronidazole", "Cefazolin", "Ampi-Sulb", "Amo-Clav", "Tigecycline", "Moxifloxacin", "Vancomycin", "Teicoplanin", "Linezolid"];
-      alerts.push({ type: "blue", text: "💡 腹腔內／肝膽道感染若選用 Ceftriaxone / Cefotaxime / Cefazolin，請一併勾選 <strong>Metronidazole</strong> 涵蓋厭氧菌。" });
-      notRec = [
-        { name: "Pip-Taz", reason: "社區型輕中度 IAI 無院內風險，不建議直接開立 Anti-PsA 藥物。" },
-        { name: "Cefepime", reason: "社區型輕中度 IAI 無院內風險，且單用不涵蓋厭氧菌。" },
-        { name: "Meropenem", reason: "社區型 IAI 請先評估一般窄效藥物，避免過度升階。" }
-      ];
+      if (site === "liver_abscess") {
+        rec = ["Ceftriaxone", "Flomoxef", "Cefotaxime", "Ampi-Sulb", "Ertapenem", "Meropenem"];
+        addAdj("Metronidazole", "必併：未排除阿米巴肝膿瘍或厭氧菌前建議併用（選頭孢主軸必併）", true, false);
+        notRec = [
+          { name: "Cefazolin", reason: "對台灣高毒力 K. pneumoniae 肝膿瘍單用復發與併發症風險高，不建議作為首選。" },
+          { name: "Tigecycline", reason: "肝膿瘍常合併菌血症，Tigecycline 血中濃度過低不建議單用。" }
+        ];
+      } else {
+        rec = ["Ceftriaxone", "Flomoxef", "Cefoxitin", "Cefotaxime", "Ampi-Sulb", "Amo-Clav", "Ertapenem"];
+        addAdj("Metronidazole", "必併：選 Ceftriaxone / Cefotaxime 為主軸時必併（SBP 自發性腹膜炎例外）", true, false);
+        notRec = [
+          { name: "Pip-Taz", reason: "社區型輕中度 IAI 無院內風險，不建議直接開立 Anti-PsA 藥物。" },
+          { name: "Cefepime", reason: "社區型輕中度 IAI 無院內風險，且單用不涵蓋厭氧菌。" },
+          { name: "Meropenem", reason: "社區型 IAI 請先評估一般窄效藥物，避免過度升階。" }
+        ];
+      }
     } else if (tier === "hospital") {
-      rec = ["Ceftazidime", "Pip-Taz", "Cefepime", "Cefo-Sulb", "Levofloxacin", "Ciprofloxacin", "Metronidazole", "Meropenem", "Imipenem/Cilastatin", "Tigecycline", "Daptomycin", "Vancomycin", "Teicoplanin", "Linezolid"];
-      alerts.push({ type: "blue", text: "💡 有 VRE 風險時可加選 Tigecycline、Daptomycin 或 Linezolid；選 Ceftazidime/Cefepime/FQ 請評估加選 Metronidazole。" });
+      rec = ["Pip-Taz", "Cefepime", "Meropenem", "Cefo-Sulb", "Imipenem/Cilastatin", "Ceftazidime"];
+      addAdj("Metronidazole", "必併：選 Cefepime / Ceftazidime 為主軸時必併厭氧覆蓋", true, false);
+      addAdj("Daptomycin", "條件併藥：腸穿孔休克／膽道支架／VRE 風險（本院 E. faecium VRE 54%，採 10-12 mg/kg 高劑量）", false, false);
+      addAdj("Linezolid", "條件併藥：VRE 腹腔感染覆蓋（本院 E. faecium LNZ 96%）", false, false);
+      addAdj("Tigecycline", "條件併藥：多重抗藥＋VRE 腹腔感染覆蓋（留意無抗 PsA）", false, false);
     } else {
-      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Daptomycin", "Metronidazole", "Tigecycline", "Minocycline", "Linezolid"];
+      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Tigecycline", "Minocycline"];
+      addAdj("Metronidazole", "必併：選用 Zavicefta / Zerbaxa / Emblaveo 治 cIAI 時必併厭氧覆蓋", true, false);
+      addAdj("Daptomycin", "條件併藥：VRE / MRSA 併發腹腔感染（10-12 mg/kg）", false, false);
+      addAdj("Linezolid", "條件併藥：VRE / MRSA 併發腹腔感染", false, false);
       consultPool = [...ADV_NOVEL_BAC];
     }
-    return { rec, consultPool, notRec, alerts };
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
   if (site === "ie" || site === "vascular" || site === "pbsi" || site === "crbsi" || site === "sepsis_unk") {
-    if (site === "ie") alerts.push({ type: "amber", text: "⚠️ <strong>感染性心內膜炎 (IE)</strong> 須於處方前完成多套血液培養，並儘早照會感染科與心臟外科評估。" });
+    if (site === "ie") {
+      rec = ["Ceftriaxone", "Oxacillin", "Cefazolin", "Ampi-Sulb", "Cefotaxime"];
+      addAdj("Ampicillin", "必併（或併 Ceftriaxone/Oxacillin）：涵蓋 E. faecalis（本院 PEN 99%）", true, false);
+      addAdj("Vancomycin", "必併：經驗性未明病原須覆蓋 MRSA（本院 MRSA 36%）", true, false);
+      addAdj("Teicoplanin", "條件併藥：抗 MRSA 替代（須足量 Loading）", false, false);
+      addAdj("Daptomycin", "條件併藥：MRSA / VRE 心內膜炎高劑量替代（8-12 mg/kg）", false, false);
+      addAdj("Gentamicin", "條件併藥：人工瓣膜心內膜炎 (PVE) 依指引協同", false, false);
+      alerts.push({ type: "amber", text: "⚠️ <strong>感染性心內膜炎 (IE)</strong> 須於處方前完成多套血液培養，並儘早照會感染科與心臟外科評估。" });
+      notRec = [{ name: "Tigecycline", reason: "血中藥物濃度極低，心內膜炎與菌血症治療失敗率顯著升高。" }];
+      return { rec, adjuncts, consultPool, notRec, alerts };
+    }
+    if (site === "vascular") {
+      rec = ["Cefepime", "Meropenem", "Pip-Taz", "Ceftriaxone"];
+      addAdj("Vancomycin", "必併：血管內裝置必涵蓋 MRSE (89%) / MRSA (36%)", true, false);
+      addAdj("Daptomycin", "必併替代：抗 MRSA/CoNS 高殺菌力（8-10 mg/kg，腎功能不佳優選）", true, false);
+      addAdj("Teicoplanin", "必併替代：抗 MRSA/CoNS", false, false);
+      if (tier === "advanced") consultPool = [...ADV_NOVEL_BAC];
+      notRec = [{ name: "Tigecycline", reason: "血中濃度低死亡率升高，嚴禁單用於血管內感染。" }];
+      return { rec, adjuncts, consultPool, notRec, alerts };
+    }
     if (tier === "community") {
-      rec = ["Cefazolin", "Oxacillin", "Ampicillin", "Ceftriaxone", "Cefotaxime", "Amo-Clav", "Ampi-Sulb", "Gentamicin", "Moxifloxacin", "Nemonoxacin", "Ceftaroline", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid"];
+      rec = ["Ceftriaxone", "Ampi-Sulb", "Amo-Clav", "Cefotaxime", "Ertapenem", "Cefazolin", "Oxacillin"];
+      addAdj("Vancomycin", "條件併藥：休克或懷疑 MRSA 菌血症併用", false, false);
+      addAdj("Teicoplanin", "條件併藥：懷疑 MRSA 菌血症（減腎毒替代）", false, false);
+      addAdj("Daptomycin", "條件併藥：懷疑 MRSA 菌血症（8-10 mg/kg）", false, false);
+      addAdj("Doxycycline", "條件併藥：戶外史／焦痂懷疑恙蟲病或非典型病原", false, false);
       notRec = [
-        { name: "Tigecycline", reason: "血中藥物濃度極低，菌血症與心內膜炎治療失敗與死亡率顯著升高。" },
-        { name: "Inhaled Polymyxin E", reason: "局部吸入劑型無全身血中濃度，不適用於血流/心血管感染。" },
+        { name: "Tigecycline", reason: "血中藥物濃度極低，菌血症治療失敗與死亡率顯著升高。" },
+        { name: "Inhaled Polymyxin E", reason: "局部吸入劑型無全身血中濃度，不適用於血流感染。" },
         { name: "Pip-Taz", reason: "社區型無抗藥風險，不建議常規開立 Anti-PsA 藥物。" },
         { name: "Meropenem", reason: "社區型無抗藥風險，避免過度使用後線 Carbapenem。" }
       ];
     } else if (tier === "hospital") {
-      rec = ["Cefepime", "Cefo-Sulb", "Pip-Taz", "Ceftazidime", "Levofloxacin", "Meropenem", "Imipenem/Cilastatin", "Minocycline", "Ceftaroline", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid"];
+      rec = ["Cefepime", "Pip-Taz", "Meropenem", "Cefo-Sulb", "Ceftazidime", "Imipenem/Cilastatin"];
+      addAdj("Vancomycin", site === "crbsi" ? "必併：CRBSI 涵蓋 MRSE (89%) / MRSA (36%)" : "條件併藥：休克／導管／MRSA 風險併用", site === "crbsi", false);
+      addAdj("Teicoplanin", site === "crbsi" ? "必併替代：CRBSI 減腎毒抗 MRSA/CoNS" : "條件併藥：抗 MRSA 減腎毒替代", site === "crbsi", false);
+      addAdj("Daptomycin", "條件併藥：MRSA / VRE 菌血症（8-12 mg/kg，免腎毒）", false, false);
       notRec = [
         { name: "Tigecycline", reason: "血中藥物濃度極低，菌血症治療失敗與死亡率顯著升高。" },
-        { name: "Inhaled Polymyxin E", reason: "局部吸入劑型無全身血中濃度，不適用於血流/心血管感染。" }
+        { name: "Inhaled Polymyxin E", reason: "局部吸入劑型無全身血中濃度，不適用於血流感染。" }
       ];
     } else {
-      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Minocycline", "Daptomycin", "Vancomycin", "Teicoplanin", "Linezolid"];
+      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Minocycline"];
+      addAdj("Daptomycin", "條件併藥：MRSA / VRE 菌血症（10-12 mg/kg）", false, false);
+      addAdj("Vancomycin", "條件併藥：MRSA 菌血症", false, false);
+      addAdj("Teicoplanin", "條件併藥：MRSA 菌血症", false, false);
       consultPool = [...ADV_NOVEL_BAC];
       notRec = [
         { name: "Tigecycline", reason: "血中藥物濃度極低，菌血症治療失敗與死亡率顯著升高。" },
-        { name: "Inhaled Polymyxin E", reason: "局部吸入劑型無全身血中濃度，不適用於血流/心血管感染。" }
+        { name: "Inhaled Polymyxin E", reason: "局部吸入劑型無全身血中濃度，不適用於血流感染。" }
       ];
     }
-    return { rec, consultPool, notRec, alerts };
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
   if (site === "fn") {
-    if (tier === "community") alerts.push({ type: "amber", text: "⚠️ <strong>嗜中性球低下發燒 (FN)</strong> 不論來源皆須立即涵蓋 <i>P. aeruginosa</i>。" });
+    if (tier === "community") alerts.push({ type: "amber", text: "⚠️ <strong>嗜中性球低下發燒 (FN)</strong> 不論來源皆須立即涵蓋 <i>P. aeruginosa</i>（本院 PsA FEP 91%、IPM 90%）。" });
     if (tier === "advanced") {
-      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Vancomycin", "Teicoplanin", "Daptomycin", "Metronidazole", "Linezolid"];
+      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B"];
       consultPool = [...ADV_NOVEL_BAC];
     } else {
-      rec = ["Cefepime", "Pip-Taz", "Ceftazidime", "Cefo-Sulb", "Meropenem", "Imipenem/Cilastatin", "Levofloxacin", "Vancomycin", "Teicoplanin", "Daptomycin", "Metronidazole", "Linezolid"];
+      rec = ["Cefepime", "Pip-Taz", "Meropenem", "Ceftazidime", "Cefo-Sulb", "Imipenem/Cilastatin"];
     }
+    addAdj("Vancomycin", "條件併藥：休克／導管／嚴重黏膜炎／MRSA 帶原併用", false, false);
+    addAdj("Teicoplanin", "條件併藥：休克／導管／MRSA 帶原（減腎毒替代）", false, false);
+    addAdj("Metronidazole", "條件併藥：合併腹痛／盲腸炎 (Typhlitis) 且主軸為 Cefepime/Ceftazidime 時必併", false, false);
     notRec = [
       { name: "Cefazolin", reason: "無法涵蓋 P. aeruginosa，不可作為嗜中性球低下發燒基礎用藥。" },
       { name: "Ceftriaxone", reason: "無法涵蓋 P. aeruginosa，不可作為嗜中性球低下發燒基礎用藥。" },
@@ -6384,71 +7516,157 @@ function getSingleSiteRules(site, tier) {
       { name: "Moxifloxacin", reason: "無法涵蓋 P. aeruginosa，不可作為嗜中性球低下發燒基礎用藥。" },
       { name: "Tigecycline", reason: "對 P. aeruginosa 天然無效且血中濃度低，不可用於 FN 經驗性基礎治療。" }
     ];
-    return { rec, consultPool, notRec, alerts };
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
   if (site === "meningitis" || site === "brain_abscess" || site === "cns_postop") {
-    if (tier === "community") {
-      rec = site === "brain_abscess" ? ["Ceftriaxone", "Metronidazole", "Vancomycin", "Ampicillin"] : ["Ceftriaxone", "Vancomycin", "Ampicillin"];
-      alerts.push({ type: "blue", text: "💡 社區型 CNS 感染 Ceftriaxone 須用腦膜炎劑量（2g Q12H）；年齡 >50 歲或免疫不全加 Ampicillin；腦膿瘍加 Metronidazole。" });
-    } else if (tier === "hospital") {
-      rec = site === "brain_abscess" ? ["Meropenem", "Ceftazidime", "Metronidazole", "Vancomycin", "Imipenem/Cilastatin"] : ["Meropenem", "Ceftazidime", "Vancomycin", "Imipenem/Cilastatin"];
-      alerts.push({ type: "amber", text: "⚠️ CNS 感染使用 Imipenem/Cilastatin 較 Meropenem 容易誘發癲癇 (Seizure)。" });
-    } else {
-      rec = [];
+    if (site === "cns_postop" || tier === "hospital") {
+      rec = ["Meropenem", "Cefepime", "Ceftazidime"];
+      if (site === "brain_abscess") addAdj("Metronidazole", "必併：中樞厭氧菌穿透力極佳（500mg Q8H）", true, false);
+      addAdj("Vancomycin", "必併：涵蓋 MRSE (89%) / MRSA (36%)，目標 Trough 15-20 或 AUC", true, false);
+      if (site === "brain_abscess") addAdj("Linezolid", "條件併藥：Vancomycin 不耐受時之 CNS 抗 MRSA 替代", false, false);
+    } else if (tier === "advanced") {
+      rec = ["Meropenem"];
+      addAdj("Vancomycin", "必併：MRSA / MRSE 涵蓋", true, false);
       consultPool = [...ADV_NOVEL_BAC];
-      alerts.push({ type: "purple", text: "🛡️ <strong>中樞神經感染（高度抗藥 MDRO）</strong>：穿透力與劑量極具挑戰性，請點選下方管制藥發送正式照會由感染科醫師評估核准。" });
+      alerts.push({ type: "purple", text: "🛡️ <strong>中樞神經感染（高度抗藥 MDRO）</strong>：穿透力與劑量極具挑戰性，請點選下方管制藥發送正式照會由感染科醫師評估。" });
+    } else {
+      rec = ["Ceftriaxone", "Cefotaxime", "Meropenem"];
+      if (site === "brain_abscess") {
+        addAdj("Metronidazole", "必併：中樞厭氧菌穿透力極佳（500mg Q8H）", true, false);
+        addAdj("Vancomycin", "條件併藥：外傷／術後／血行懷疑 S. aureus/MRSA 時併用", false, false);
+        addAdj("Linezolid", "條件併藥：CNS 抗 MRSA 替代", false, false);
+      } else {
+        addAdj("Vancomycin", "必併：涵蓋抗藥性肺炎鏈球菌 (PRSP) 與 MRSA", true, false);
+        addAdj("Ampicillin", "必併（>50歲／孕婦／酗酒／免疫不全）：2g Q4H 涵蓋 Listeria", true, false);
+      }
     }
+    // Synced across ALL 3 CNS sites per user's BAC-22 update!
     notRec = [
+      { name: "Teicoplanin", reason: "蛋白結合率高且血腦屏障 (BBB)／腦實質穿透力極差，全 CNS 感染不建議使用（改選 Vancomycin）。" },
+      { name: "Amikacin", reason: "全身性 Aminoglycosides 無法有效穿透血腦屏障 (BBB)，不適用於常規 CNS 感染。" },
+      { name: "Gentamicin", reason: "全身性 Aminoglycosides 無法有效穿透血腦屏障 (BBB)，不適用於常規 CNS 感染。" },
       { name: "Cefazolin", reason: "無法有效穿透血腦屏障 (BBB)，不適用於中樞神經感染。" },
       { name: "Ertapenem", reason: "CSF 穿透力差且較易誘發中樞神經副作用，不建議用於 CNS 感染。" },
       { name: "Tigecycline", reason: "腦脊髓液 (CSF) 濃度極低，不適用於 CNS 感染。" },
       { name: "Daptomycin", reason: "穿透血腦屏障比例極低，不建議用於常規中樞神經感染。" }
     ];
-    return { rec, consultPool, notRec, alerts };
+    if (site === "cns_postop") {
+      notRec.unshift({ name: "Imipenem/Cilastatin", reason: "CNS 感染誘發癲癇 (Seizure) 風險顯著高於 Meropenem，應避免使用。" });
+    }
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
   // SSTI & Bone/Joint
   if (site === "nec_fasc") {
-    alerts.push({ type: "amber", text: "⚠️ <strong>壞死性筋膜炎 / STSS</strong> 須立即會診外科清創，建議加選 Clindamycin 或 Linezolid 抑制細菌外毒素。" });
-  }
-  if (tier === "community") {
-    rec = site === "nec_fasc"
-      ? ["Clindamycin", "Linezolid", "Ampi-Sulb", "Amo-Clav", "Ceftriaxone", "Cefotaxime", "Metronidazole", "Cefazolin", "Oxacillin", "Tigecycline", "Minocycline", "Vancomycin", "Teicoplanin", "Daptomycin"]
-      : ["Cefazolin", "Oxacillin", "Cephalexin", "Dicloxacillin", "Ampi-Sulb", "Amo-Clav", "Ceftriaxone", "Cefotaxime", "Cefaclor", "Moxifloxacin", "Nemonoxacin", "Doxycycline", "Minocycline", "Tigecycline", "Ceftaroline", "Fusidate Na", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid"];
+    // BAC-26: Completely rebuilt! Backbone first, Linezolid #1 adjunct, NEVER Clindamycin as Backbone #1!
+    rec = ["Pip-Taz", "Meropenem", "Cefepime", "Ceftriaxone", "Cefotaxime", "Imipenem/Cilastatin"];
+    addAdj("Linezolid", "必併首選（抗 MRSA＋抑毒素）：本院 GAS/GBS/MRSA 全數 100% S，且免 Vanco 腎毒！", true, false);
+    addAdj("Vancomycin", "必併替代（抗 MRSA）：若未選 Linezolid 時使用", false, false);
+    addAdj("Teicoplanin", "必併替代（抗 MRSA）：腎功能考量替代", false, false);
+    addAdj("Doxycycline", "台灣暴露必併：肝硬化／生食海鮮／海水傷口懷疑 Vibrio / Aeromonas（搭頭孢主軸）", false, false);
+    addAdj("Minocycline", "台灣暴露必併（IV）：NPO 重症懷疑 Vibrio / Aeromonas 時靜脈給藥", false, false);
+    addAdj("Metronidazole", "必併（限搭頭孢主軸）：主軸選 Cefepime / Ceftriaxone 時必併厭氧覆蓋", false, false);
+    addAdj("Clindamycin", "⚠️ 僅限抑毒素輔助（嚴禁單開！本院 115上 GAS 感受性僅 21%、GBS 47%）", false, true);
+    if (tier === "advanced") consultPool = [...ADV_NOVEL_BAC];
+    alerts.push({ type: "amber", text: "🚨 <strong>壞死性筋膜炎 / STSS（緊急外科清創為核心）</strong>：本院 115上 <i>S. pyogenes</i> 對 Clindamycin 僅 <strong>21%</strong>、Linezolid <strong>100%</strong>，抑毒素＋抗 MRSA 併藥已優先推薦 <strong>Linezolid</strong>；肝硬化或海水／海鮮傷口請點選上方 Vibrio 組合！" });
     notRec = [
-      { name: "Pip-Taz", reason: "社區單純軟組織/骨關節感染無需常規覆蓋綠膿桿菌。" },
-      { name: "Cefepime", reason: "社區單純軟組織/骨關節感染無需常規覆蓋綠膿桿菌。" },
-      { name: "Meropenem", reason: "社區單純軟組織/骨關節感染避免過度使用後線藥物。" }
+      { name: "Cefazolin", reason: "壞死性筋膜炎覆蓋嚴重不足（漏掉厭氧菌、GNB 與 MRSA），嚴禁單用。" }
     ];
-  } else if (tier === "hospital") {
-    rec = ["Cefepime", "Cefo-Sulb", "Pip-Taz", "Ceftazidime", "Levofloxacin", "Meropenem", "Imipenem/Cilastatin", "Minocycline", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid", "Clindamycin", "Fusidate Na"];
-  } else {
-    rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Minocycline", "Daptomycin", "Vancomycin", "Teicoplanin", "Linezolid", "Clindamycin"];
-    consultPool = [...ADV_NOVEL_BAC];
+    return { rec, adjuncts, consultPool, notRec, alerts };
   }
-  return { rec, consultPool, notRec, alerts };
+  if (site === "cellulitis" && tier === "community") {
+    rec = ["Cefazolin", "Cephalexin", "Oxacillin", "Dicloxacillin", "Amo-Clav", "Ampi-Sulb", "Ceftriaxone", "Cefaclor"];
+    addAdj("Vancomycin", "條件併藥：化膿性膿瘍／MRSA 帶原／治療失敗時使用", false, false);
+    addAdj("Teicoplanin", "條件併藥：MRSA 覆蓋減腎毒替代", false, false);
+    addAdj("Daptomycin", "條件併藥：MRSA 軟組織感染替代", false, false);
+    addAdj("TMP-SMX", "條件併藥（PO）：門診疑似 MRSA 化膿性傷口（本院 S. aureus SXT 95%）", false, false);
+    notRec = [
+      { name: "Clindamycin", reason: "本院 115上 GAS 對 Clindamycin 感受性僅 21%、GBS 僅 47%，不建議作為社區蜂窩性組織炎單藥首選。" },
+      { name: "Pip-Taz", reason: "社區單純蜂窩性組織炎無需常規覆蓋綠膿桿菌。" },
+      { name: "Cefepime", reason: "社區單純蜂窩性組織炎無需常規覆蓋綠膿桿菌。" },
+      { name: "Meropenem", reason: "社區單純蜂窩性組織炎避免過度使用後線藥物。" }
+    ];
+    return { rec, adjuncts, consultPool, notRec, alerts };
+  }
+  if (site === "dfi") {
+    if (tier === "community") {
+      rec = ["Ampi-Sulb", "Amo-Clav", "Ceftriaxone", "Flomoxef", "Ertapenem", "Moxifloxacin"];
+      addAdj("Metronidazole", "必併：選 Ceftriaxone 為主軸時必併厭氧覆蓋", false, false);
+      addAdj("Vancomycin", "條件併藥：化膿／MRSA 史／重症併用", false, false);
+      addAdj("Teicoplanin", "條件併藥：MRSA 覆蓋", false, false);
+      notRec = [{ name: "Cefazolin", reason: "中重度糖尿病足感染多為多菌種，單開 Cefazolin 漏掉厭氧菌與 GNB。" }];
+    } else if (tier === "hospital") {
+      rec = ["Pip-Taz", "Cefepime", "Meropenem", "Cefo-Sulb", "Imipenem/Cilastatin"];
+      addAdj("Metronidazole", "必併：選 Cefepime 為主軸時必併厭氧覆蓋", false, false);
+      addAdj("Vancomycin", "條件併藥：MRSA 覆蓋", false, false);
+      addAdj("Teicoplanin", "條件併藥：MRSA 覆蓋", false, false);
+      addAdj("Daptomycin", "條件併藥：MRSA 覆蓋（免腎毒）", false, false);
+      addAdj("Linezolid", "條件併藥：MRSA 軟組織／骨感染替代", false, false);
+    } else {
+      rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Minocycline"];
+      consultPool = [...ADV_NOVEL_BAC];
+    }
+    return { rec, adjuncts, consultPool, notRec, alerts };
+  }
+  // Bone & Joint (septic_arthritis / osteomyelitis / pji)
+  if (tier === "community" && site !== "pji") {
+    rec = ["Cefazolin", "Oxacillin", "Ampi-Sulb", "Ceftriaxone", "Cephalexin", "Dicloxacillin"];
+    addAdj("Vancomycin", "條件併藥：MRSA 風險或化膿重症併用（本院 MRSA 36%）", false, false);
+    addAdj("Teicoplanin", "條件併藥：MRSA 骨關節長期治療減腎毒替代", false, false);
+    addAdj("Daptomycin", "條件併藥：MRSA 骨關節感染替代", false, false);
+    addAdj("TMP-SMX", "條件併藥（PO 降階）：MRSA 依藥敏降階（本院 95% S）", false, false);
+    addAdj("Fusidate Na", "條件併藥（PO 降階）：抗葡萄球菌須併藥防抗藥（本院 89% S）", false, false);
+    notRec = [
+      { name: "Pip-Taz", reason: "社區無裝置骨關節感染無需常規覆蓋綠膿桿菌。" },
+      { name: "Meropenem", reason: "社區無裝置骨關節感染避免過度使用後線藥物。" }
+    ];
+  } else if (tier === "advanced") {
+    rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Minocycline"];
+    addAdj("Daptomycin", "必併：MRSA / MRSE / VRE 骨關節涵蓋", true, false);
+    addAdj("Vancomycin", "必併替代：MRSA / MRSE 涵蓋", false, false);
+    addAdj("Teicoplanin", "必併替代：MRSA / MRSE 涵蓋", false, false);
+    consultPool = [...ADV_NOVEL_BAC];
+  } else {
+    rec = ["Cefepime", "Pip-Taz", "Ceftriaxone", "Meropenem", "Cefo-Sulb", "Levofloxacin", "Ciprofloxacin"];
+    addAdj("Vancomycin", "必併（PJI / 院內）：涵蓋 MRSE (89%) / MRSA (36%)", true, false);
+    addAdj("Teicoplanin", "必併替代（PJI / 院內）：減腎毒抗 MRSE/MRSA", true, false);
+    addAdj("Daptomycin", "必併替代（PJI / 院內）：抗 MRSE/MRSA 高生物膜穿透", false, false);
+    addAdj("Linezolid", "條件併藥：MRSA 骨關節感染替代（注意 >2 週骨髓抑制）", false, false);
+  }
+  return { rec, adjuncts, consultPool, notRec, alerts };
 }
 
 function getRecommendations() {
-  let rec = [], consultPool = [], alerts = [], rankNotes = {};
+  let rec = [], adjuncts = [], consultPool = [], alerts = [], rankNotes = {};
   let notRecMap = new Map();
   const addNotRec = (name, reason) => {
     if (!notRecMap.has(name)) notRecMap.set(name, reason);
     else if (!notRecMap.get(name).includes(reason)) notRecMap.set(name, notRecMap.get(name) + "；" + reason);
+  };
+  const addAdjUnique = (item) => {
+    if (!adjuncts.some(a => a.name === item.name)) adjuncts.push({ ...item });
   };
 
   if (state.purpose === "prophylactic") {
     if (state.prophTiming === "post") {
       alerts.push({ type: "amber", text: "⏱️ <strong>術後防呆鎖定啟動</strong>：手術預防性抗生素於術後醫囑上限自動鎖定 <strong>≤ 48 小時</strong>（常規潔淨手術建議 ≤ 24 小時）。" });
     }
-    if (state.prophType === "clean") rec = ["Cefazolin"];
-    else if (state.prophType === "anaerobe") rec = ["Cefoxitin", "Flomoxef", "Ampi-Sulb", "Cefazolin", "Metronidazole"];
-    else rec = ["Vancomycin", "Teicoplanin", "Clindamycin", "Gentamicin"];
+    if (state.prophType === "clean") {
+      rec = ["Cefazolin"];
+    } else if (state.prophType === "anaerobe") {
+      rec = ["Cefazolin", "Cefoxitin", "Flomoxef", "Ampi-Sulb"];
+      addAdjUnique({ name: "Metronidazole", role: "必併：搭 Cefazolin 預防大腸直腸／GI／婦產厭氧菌（健保 10.1.8 一線）", required: true, cautionAdj: false });
+    } else {
+      rec = ["Vancomycin", "Teicoplanin", "Cefazolin"];
+      addAdjUnique({ name: "Gentamicin", role: "條件併藥：嚴重 BL 過敏需涵蓋 GNB 時單劑併用", required: false, cautionAdj: false });
+      addAdjUnique({ name: "Ciprofloxacin", role: "條件併藥：嚴重 BL 過敏需涵蓋 GNB 替代", required: false, cautionAdj: false });
+      addAdjUnique({ name: "Metronidazole", role: "條件併藥：嚴重 BL 過敏需涵蓋厭氧菌時併用", required: false, cautionAdj: false });
+    }
     [
       { name: "Ceftriaxone", reason: "三代頭孢不建議作為常規手術預防，易誘發抗藥性菌株。" },
-      { name: "Pip-Taz", reason: "抗綠膿桿菌廣效藥物不建議用於常規手術預防。" },
+      { name: "Pip-Taz", reason: "抗綠膿桿菌廣效藥物不建議用於常規手術預防（開放性 Whipple 支架例外除外）。" },
       { name: "Cefepime", reason: "抗綠膿桿菌四代頭孢不建議用於常規手術預防。" },
       { name: "Meropenem", reason: "後線 Carbapenem 禁止作為常規手術預防。" },
-      { name: "Ertapenem", reason: "非特定大腸直腸例外情境，不建議作為常規手術預防。" }
+      { name: "Ertapenem", reason: "非健保 10.1.8 常規手術預防一線用藥。" }
     ].forEach(x => addNotRec(x.name, x.reason));
   } else {
     const tier = getInferredTier();
@@ -6458,12 +7676,14 @@ function getRecommendations() {
     sites.forEach(s => {
       const r = getSingleSiteRules(s, tier);
       r.rec.forEach(n => { if (!recSet.includes(n)) recSet.push(n); });
+      (r.adjuncts || []).forEach(addAdjUnique);
       r.consultPool.forEach(n => { if (!conSet.includes(n)) conSet.push(n); });
       r.notRec.forEach(x => addNotRec(x.name, (sites.length > 1 ? `[${getSiteNameById(s)}] ` : "") + x.reason));
       r.alerts.forEach(a => { if (!alerts.some(e => e.text === a.text)) alerts.push(a); });
     });
 
     rec = recSet.filter(n => !notRecMap.has(n));
+    adjuncts = adjuncts.filter(a => !notRecMap.has(a.name) && !rec.includes(a.name));
     consultPool = conSet.filter(n => !notRecMap.has(n));
 
     if (sites.length > 1) {
@@ -6474,22 +7694,20 @@ function getRecommendations() {
     }
 
     if (state.pathogen === "bacteria" && state.severity === "severe") {
-      if (tier === "community" && sites.includes("pneumonia")) {
-        ["Ampi-Sulb", "Ceftriaxone", "Levofloxacin", "Moxifloxacin", "Azithromycin", "Doxycycline"].slice().reverse().forEach(d => {
+      if (tier === "community" && sites.includes("pneumonia") && !state.aspiration) {
+        ["Ceftriaxone", "Ampi-Sulb", "Amo-Clav"].slice().reverse().forEach(d => {
           const idx = rec.indexOf(d);
-          if (idx >= 0) { rec.splice(idx, 1); rec.unshift(d); rankNotes[d] = { dir: "up", text: "⬆️ 重症 CAP 建議雙藥首選" }; }
+          if (idx >= 0) { rec.splice(idx, 1); rec.unshift(d); rankNotes[d] = { dir: "up", text: "⬆️ 重症 CAP 主軸首選（須併下方非典型藥）" }; }
         });
-        alerts.unshift({ type: "amber", text: "🔥 <strong>重症 CAP</strong>：系統已將 <strong>Beta-lactam（Ampi-Sulb / Ceftriaxone）＋ 呼吸系統 FQ / Macrolide / Doxycycline</strong> 推升至第一順位。" });
+        alerts.unshift({ type: "amber", text: "🔥 <strong>重症 CAP</strong>：請選用 <strong>Beta-lactam 主軸（Ceftriaxone / Ampi-Sulb / Amo-Clav）＋ 下方必要非典型併藥（Doxycycline / Azithromycin / Levofloxacin / Moxifloxacin）</strong>，或直接點選上方一鍵組合！" });
       } else if (tier === "hospital") {
-        ["Meropenem", "Vancomycin", "Teicoplanin"].slice().reverse().forEach(d => {
-          const idx = rec.indexOf(d);
-          if (idx >= 0) {
-            rec.splice(idx, 1); rec.unshift(d);
-            rankNotes[d] = { dir: "up", text: d === "Meropenem" ? `⬆️ 重症 (SOFA ${state.pt.sofa} / APACHE ${state.pt.apache}) 升至第一順位` : "⬆️ 重症休克考量 MRSA 涵蓋" };
-          }
-        });
-        alerts.unshift({ type: "amber", text: `🔥 <strong>院內感染併重症</strong>（SOFA ${state.pt.sofa} / APACHE II ${state.pt.apache}${hasActivePressor() ? " / 升壓劑使用中" : ""}）：已將 <strong>Meropenem</strong> 提升至第一順位（Pip-Taz / Cefepime 順延）。` });
-      } else if (tier === "community") {
+        const idxM = rec.indexOf("Meropenem");
+        if (idxM >= 0) {
+          rec.splice(idxM, 1); rec.unshift("Meropenem");
+          rankNotes["Meropenem"] = { dir: "up", text: `⬆️ 重症 (SOFA ${state.pt.sofa} / APACHE ${state.pt.apache}) 升至第 1 順位` };
+        }
+        alerts.unshift({ type: "amber", text: `🔥 <strong>院內感染併重症</strong>（SOFA ${state.pt.sofa} / APACHE II ${state.pt.apache}${hasActivePressor() ? " / 升壓劑使用中" : ""}）：已將 <strong>Meropenem</strong> 推升至主軸第 1 順位（Pip-Taz / Cefepime 順延）。` });
+      } else if (tier === "community" && !sites.includes("nec_fasc")) {
         ["Ceftriaxone", "Ertapenem", "Ampi-Sulb"].slice().reverse().forEach(d => {
           const idx = rec.indexOf(d);
           if (idx >= 0) { rec.splice(idx, 1); rec.unshift(d); rankNotes[d] = { dir: "up", text: "⬆️ 重症社區感染優先推升" }; }
@@ -6507,7 +7725,7 @@ function getRecommendations() {
     });
   }
 
-  // Safety Modifiers
+  // Safety Modifiers (applied across BOTH Backbone & Adjuncts!)
   const renalKey = getEffectiveRenalKey();
   const isRenalImpaired = renalKey !== "normal" || state.safety.nephroRisk;
   const safetyBannerParts = [];
@@ -6515,39 +7733,45 @@ function getRecommendations() {
   const demote = (name, reasonText) => {
     const idx = rec.indexOf(name);
     if (idx >= 0) { rec.splice(idx, 1); rec.push(name); rankNotes[name] = { dir: "down", text: "⬇️ " + reasonText }; }
+    const aIdx = adjuncts.findIndex(a => a.name === name);
+    if (aIdx >= 0) { const [it] = adjuncts.splice(aIdx, 1); adjuncts.push(it); rankNotes[name] = { dir: "down", text: "⬇️ " + reasonText }; }
   };
   const promote = (name, reasonText) => {
     const idx = rec.indexOf(name);
     if (idx >= 0) { rec.splice(idx, 1); rec.unshift(name); rankNotes[name] = { dir: "up", text: "⬆️ " + reasonText }; }
+    const aIdx = adjuncts.findIndex(a => a.name === name);
+    if (aIdx >= 0) { const [it] = adjuncts.splice(aIdx, 1); adjuncts.unshift(it); rankNotes[name] = { dir: "up", text: "⬆️ " + reasonText }; }
   };
   const ban = (name, reasonText) => {
     const rIdx = rec.indexOf(name);
     if (rIdx >= 0) { rec.splice(rIdx, 1); addNotRec(name, reasonText); }
+    const aIdx = adjuncts.findIndex(a => a.name === name);
+    if (aIdx >= 0) { adjuncts.splice(aIdx, 1); addNotRec(name, reasonText); }
     const cIdx = consultPool.indexOf(name);
     if (cIdx >= 0) { consultPool.splice(cIdx, 1); addNotRec(name, reasonText); }
   };
 
   if (state.safety.blAllergy === "severe") {
     safetyBannerParts.push("嚴重 Beta-lactam 過敏（Penicillin/頭孢/Carbapenem 移入不建議）");
-    [...rec, ...consultPool].forEach(name => {
+    [...rec, ...adjuncts.map(a => a.name), ...consultPool].forEach(name => {
       const d = DRUGS[name];
       if (d && d.blGroup && d.blGroup !== "mono") ban(name, "HIS 過敏檔顯示嚴重 Beta-lactam 過敏（休克/SCAR）。");
     });
   } else if (state.safety.blAllergy === "mild") {
     safetyBannerParts.push("非嚴重 Beta-lactam 皮疹（Penicillin 降順位，保留頭孢）");
-    rec.slice().forEach(name => {
+    [...rec, ...adjuncts.map(a => a.name)].forEach(name => {
       const d = DRUGS[name];
       if (d && d.blGroup === "pcn") demote(name, "Penicillin 過敏史降順位");
     });
   }
 
   if (state.safety.pregnant) {
-    safetyBannerParts.push("懷孕/哺乳（FQ、四環素、Aminoglycosides、Azoles 移入不建議）");
-    [...rec, ...consultPool].forEach(name => {
+    safetyBannerParts.push("懷孕/哺乳（FQ、四環素、Aminoglycosides、TMP-SMX、Azoles 移入不建議）");
+    [...rec, ...adjuncts.map(a => a.name), ...consultPool].forEach(name => {
       const d = DRUGS[name];
       if (d && d.pregAvoid) ban(name, "懷孕／哺乳期禁忌或胎兒毒性風險。");
     });
-    if (rec.includes("Azithromycin")) promote("Azithromycin", "懷孕期非典型／恙蟲病安全替代");
+    if (rec.includes("Azithromycin") || adjuncts.some(a => a.name === "Azithromycin")) promote("Azithromycin", "懷孕期非典型／恙蟲病安全替代");
     if (rec.includes("Liposomal Amphotericin B")) promote("Liposomal Amphotericin B", "懷孕期侵襲性黴菌安全首選");
   }
 
@@ -6590,9 +7814,11 @@ function getRecommendations() {
   }
 
   const notRec = Array.from(notRecMap.entries()).map(([name, reason]) => ({ name, reason }));
-  return { rec, consultPool, notRec, alerts, rankNotes };
+  const matchedRuleId = getMatchedRuleIdForContext(currentPrimarySite(), getInferredTier(), state.severity);
+  const matchedRule = matchedRuleId ? IBP_RULEBOOK[matchedRuleId] : null;
+  const bundles = getBundlesForContext(currentPrimarySite(), getInferredTier(), state.severity);
+  return { rec, adjuncts, consultPool, notRec, alerts, rankNotes, matchedRule, bundles };
 }
-
 // ================= EVENT HANDLERS =================
 function onPatientParamChange() {
   state.pt.age = Number(document.getElementById("ptAge").value) || 68;
@@ -6689,19 +7915,42 @@ function openItModal(tab) {
 function switchItTab(tab) {
   const isSim = tab === "sim";
   const isMaster = tab === "master";
+  const isAbg = tab === "abg";
   const isSpec = tab === "spec";
   document.getElementById("itTabSim").classList.toggle("active", isSim);
   document.getElementById("itTabMaster").classList.toggle("active", isMaster);
+  document.getElementById("itTabAbg").classList.toggle("active", isAbg);
   document.getElementById("itTabSpec").classList.toggle("active", isSpec);
   document.getElementById("itPanelSim").style.display = isSim ? "block" : "none";
   document.getElementById("itPanelMaster").style.display = isMaster ? "block" : "none";
+  document.getElementById("itPanelAbg").style.display = isAbg ? "block" : "none";
   document.getElementById("itPanelSpec").style.display = isSpec ? "block" : "none";
   document.getElementById("copySpecBtn").style.display = isSpec ? "inline-block" : "none";
   if (isMaster) renderMasterTablesPanel();
+  if (isAbg) renderAntibiogramPanel();
   if (isSpec) {
     const raw = document.getElementById("his-ibp-system-spec").textContent.trim();
     document.getElementById("itSpecPre").textContent = raw;
   }
+}
+
+function renderAntibiogramPanel() {
+  const buildTbl = (data) => {
+    const thead = `<thead><tr>${data.headers.map(h => `<th>${h}</th>`).join("")}</tr></thead>`;
+    const tbody = `<tbody>${data.rows.map(r => `<tr>${r.map((val, ci) => {
+      if (ci <= 1) return `<td>${val}</td>`;
+      const s = String(val);
+      let cls = "";
+      if (s !== "") {
+        const num = parseInt(s.split("(")[0], 10);
+        if (!isNaN(num)) cls = num >= 85 ? "abg-hi" : (num >= 60 ? "abg-md" : "abg-lo");
+      }
+      return `<td class="${cls}">${s}</td>`;
+    }).join("")}</tr>`).join("")}</tbody>`;
+    return thead + tbody;
+  };
+  document.getElementById("abgGnbTable").innerHTML = buildTbl(CSMUH_ABG_115H1.gnb);
+  document.getElementById("abgGpbTable").innerHTML = buildTbl(CSMUH_ABG_115H1.gpb);
 }
 
 function renderMasterTablesPanel() {
@@ -6870,6 +8119,22 @@ function applyHisMockProfile(profile) {
     state.selectedCultures = new Set(["c_blood_esbl"]);
     state.cart = [];
     state.deescalateDisagreeLog = [];
+    syncStrategyUI();
+    state.page = 2;
+    closeModal("itSimModal");
+  } else if (profile === "v12_nec_fasc") {
+    state.pt = { age: 59, sex: "M", weight: 70, cr: 1.35, sofa: 7, apache: 18, cci: 3 };
+    state.vasoMlHr.norepi = 8;
+    setHisDialysisDetection("none");
+    state.hisActiveCourse = null;
+    state.orderMode = "new";
+    state.purpose = "therapeutic";
+    state.pathogen = "bacteria";
+    state.strategy = "empirical";
+    state.bacSite = "nec_fasc";
+    state.openBacCat = "ssti_cat";
+    state.secondarySite = "";
+    state.cart = [];
     syncStrategyUI();
     state.page = 2;
     closeModal("itSimModal");
@@ -7730,6 +8995,15 @@ function openSummaryModal() {
   const val = checkCultureValidation();
   if (val.status === "mismatch") { openMismatchModal(); return; }
 
+  // v12 Guardrail: Block standalone Clindamycin in Necrotizing Fasciitis without broad backbone
+  if (state.purpose === "therapeutic" && state.pathogen === "bacteria" && activeSitesList().includes("nec_fasc")) {
+    const names = state.cart.map(c => c.name);
+    if (names.includes("Clindamycin") && names.length === 1) {
+      alert("🚫 【壞死性筋膜炎臨床安全攔截】\n嚴禁單獨開立 Clindamycin！本院 115上 S. pyogenes 對 Clindamycin 感受性僅 21%、GBS 僅 47%，且缺乏 GNB 覆蓋。\n\n請搭配廣效主軸（Pip-Taz / Meropenem / Cefepime+Metronidazole），抑毒素併藥建議改選 Linezolid（本院 GAS/GBS/MRSA 全數 100% S）。");
+      return;
+    }
+  }
+
   const renalKey = getEffectiveRenalKey();
   const renalText = getRenalSummaryText();
   const indSummary = buildIndicationSummaryText();
@@ -7788,7 +9062,7 @@ function openSummaryModal() {
     ? `\n不降階／維持原藥理由紀錄：\n` + state.deescalateDisagreeLog.map(x => `  • ${x.drug}（理由代碼 ${x.code}）：${x.label}`).join("\n")
     : "";
 
-  const out = `【適應症導向抗生素處方紀錄 (IBP v11 · CSMUH ASA Engine)】
+  const out = `【適應症導向抗生素處方紀錄 (IBP v12 · Evidence Rulebook + 115上抗菌譜 + ASA Engine)】
 病人參數：${state.pt.age}歲 ${state.pt.sex} · ${state.pt.weight} kg｜SOFA ${state.pt.sofa} · APACHE II ${state.pt.apache} · CCI ${state.pt.cci}
 升壓/強心劑：${vasoLine}
 腎功能/透析：${renalText}
@@ -8465,7 +9739,7 @@ function renderBanner() {
   `;
 }
 
-function buildDrugCard(name, category, notRecReason, rankNote, prioInfo, hookResult) {
+function buildDrugCard(name, category, notRecReason, rankNote, prioInfo, hookResult, adjMeta) {
   const d = DRUGS[name] || { cls: "Antibiotic", pearl: "", dose: { normal: "標準劑量", ckd: "依腎功能調整", hd: "依 HD 調整", cvvhd: "依 CRRT 調整", capd: "依 CAPD 調整" } };
   const isSelected = state.cart.some(c => c.name === name);
   const isConsult = category === "consult";
@@ -8487,6 +9761,7 @@ function buildDrugCard(name, category, notRecReason, rankNote, prioInfo, hookRes
     if (isSpecialImport) classes += " non-formulary-card";
     if (isSelected) classes += " selected";
     if (category === "rec" && d.caution && (!prioInfo || prioInfo.tier === "usable")) classes += " caution";
+    if (category === "adjunct") classes += " adjunct-card";
     if (category === "notRec") classes += " notrec";
     if (isConsult) classes += " consult-card";
     if (sc) classes += sc.exception ? " same-class-special" : " same-class-blocked";
@@ -8545,6 +9820,9 @@ function buildDrugCard(name, category, notRecReason, rankNote, prioInfo, hookRes
         <span class="rank-num">${prioInfo.rankText}</span>
       </div>
     `;
+  } else if (category === "adjunct" && adjMeta) {
+    const aCls = adjMeta.cautionAdj ? "caution-adj" : (adjMeta.required ? "required" : "");
+    prioRibbonHtml = `<div class="adj-role-pill ${aCls}">➕ ${adjMeta.role}</div>`;
   }
 
   let tagHtml = `<span class="drug-class">${d.cls}</span>`;
@@ -8857,7 +10135,7 @@ function renderPinnedRenewalSection(recResult, precomputedHook) {
 function renderDrugs() {
   if (state.page !== 2) return;
   const recResult = getRecommendations();
-  const { rec, consultPool, notRec, alerts, rankNotes } = recResult;
+  const { rec, adjuncts, consultPool, notRec, alerts, rankNotes, matchedRule, bundles } = recResult;
   const selectedCultureObjs = Array.from(state.selectedCultures).map(cid => CULTURES.find(c => c.id === cid)).filter(Boolean);
   const hookResult = evaluateEmpiricalToTargetedHook({
     orderMode: state.orderMode,
@@ -8941,9 +10219,50 @@ function renderDrugs() {
   };
 
   // Assign true priority tiers BEFORE filtering so searching preserves exact rank
+  // Render v12 Evidence, Local 115H1 Antibiogram & 1-Click Bundles Card
+  const evWrap = document.getElementById("evidenceBundleContainer");
+  if (matchedRule) {
+    const bundlesHtml = (bundles && bundles.length > 0) ? `
+      <div class="bundle-strip">
+        <div class="bundle-strip-lbl">🏆 實證推薦組合處方（一鍵全套加入處方車 — 主軸 Backbone ＋ 併藥 Adjunct）</div>
+        <div class="bundle-btn-row">
+          ${bundles.map(b => `
+            <button class="bundle-btn" onclick="applyRecommendedBundle('${encodeURIComponent(JSON.stringify(b.drugs))}')">
+              ⚡ ${b.label}
+              <small>${b.sub}</small>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    ` : "";
+    evWrap.innerHTML = `
+      <div class="evidence-bundle-box">
+        <div class="ev-head">
+          <div class="ev-title">
+            <span class="ev-rule-pill">${matchedRule.id}</span>
+            <span>📖 實證依據與本院 115上抗菌譜連動</span>
+            <span class="ev-arch-pill">${matchedRule.architecture.replace(/\n/g, " ")}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:7px;">
+            <span style="font-size:11.5px; color:var(--text-muted); font-weight:700;">⏱️ 建議療程：${matchedRule.durationCap.replace(/\n/g, " ")}</span>
+            <button class="subtle-link-btn" onclick="openItModal('abg')">🧫 檢視全院 115上抗菌譜</button>
+          </div>
+        </div>
+        <div class="ev-meta-grid">
+          <div class="ev-meta-card"><b>📖 指引出處 (Evidence)：</b>${matchedRule.evidence}</div>
+          <div class="ev-meta-card local"><b>📊 本院 115上抗菌譜／臨床重點：</b>${matchedRule.localAntibiogram}</div>
+        </div>
+        ${bundlesHtml}
+      </div>
+    `;
+  } else {
+    evWrap.innerHTML = "";
+  }
+
   const recWithPrio = rec.map((name, idx) => ({ name, prio: getPriorityInfo(idx) }));
   const topPrioFiltered = recWithPrio.filter(x => x.prio.rank <= 2 && filterDrug(x.name));
   const usableFiltered = recWithPrio.filter(x => x.prio.rank >= 3 && filterDrug(x.name));
+  const adjunctFiltered = (adjuncts || []).filter(a => filterDrug(a.name));
   const consultFiltered = consultPool.filter(filterDrug);
   const notRecFiltered = notRec.filter(item => filterDrug(item.name));
 
@@ -8954,7 +10273,7 @@ function renderDrugs() {
     html += `
       <div class="tier-section">
         <div class="tier-header top-prio">
-          <span>🏆 優先推薦（🥇 最推薦：第 1 順位 ／ 🥈 次推薦：第 2 順位）</span>
+          <span>🏆 優先推薦主軸 Backbone（🥇 最推薦：第 1 順位 ／ 🥈 次推薦：第 2 順位）</span>
           <span>${topPrioFiltered.length} 項</span>
         </div>
         ${topPrioFiltered.length > 0
@@ -8983,6 +10302,22 @@ function renderDrugs() {
         ${usableFiltered.length > 0
           ? `<div class="drug-grid">${usableFiltered.map(x => buildDrugCard(x.name, "rec", "", rankNotes[x.name], x.prio, hookResult)).join("")}</div>`
           : `<div style="padding:12px; background:#fff; border:1px dashed var(--border-strong); border-radius:8px; font-size:12.5px; color:var(--text-muted);">搜尋條件下無其他可使用藥物。</div>`
+        }
+      </div>
+    `;
+  }
+
+  // Dedicated Adjuncts Pool (NEVER mixed into Backbone #1/#2!)
+  if (adjuncts && adjuncts.length > 0) {
+    html += `
+      <div class="tier-section">
+        <div class="tier-header adjunct">
+          <span>➕ 必要／條件併藥專區（Adjunct — 請搭配上方主軸使用，不獨立排首選）</span>
+          <span>${adjunctFiltered.length} 項</span>
+        </div>
+        ${adjunctFiltered.length > 0
+          ? `<div class="drug-grid">${adjunctFiltered.map(a => buildDrugCard(a.name, "adjunct", "", rankNotes[a.name], null, hookResult, a)).join("")}</div>`
+          : `<div style="padding:12px; background:#fff; border:1px dashed var(--border-strong); border-radius:8px; font-size:12.5px; color:var(--text-muted);">搜尋條件下無符合之併藥。</div>`
         }
       </div>
     `;
