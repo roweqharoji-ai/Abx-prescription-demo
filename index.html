@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <!--
 ================================================================================
-  HOSPITAL IT & AI CODING ASSISTANT ARCHITECTURE SPECIFICATION (IBP v9 — CSMUH Complete Formulary)
+  HOSPITAL IT & AI CODING ASSISTANT ARCHITECTURE SPECIFICATION (IBP v11 — ASA Escalation/De-escalation Engine + IT Handoff)
 ================================================================================
   Target Audience : Hospital IT Department & AI-Assisted Engineering Teams
   Clinical Purpose: Indication-Based Prescribing (IBP) for Antimicrobials in HIS
@@ -26,7 +26,18 @@
      - Page 1: HIS Auto-Fetched Patient Dashboard (Left) + Physician Indication Form (Right)
      - Page 2: Full-width Prioritized Antibiotic Selection
                (🥇 最推薦 #1 | 🥈 次推薦 #2 | 🟢 可使用 #3+ | 📨 ID照會新藥 | 🔴 不建議)
-  4. Demo / IT Simulation Controls:
+  4. New vs. Renewal Mode & Pinned Active Regimen Card (v10):
+     - Page 1 Card 2 top: Toggle "🆕 新開療程" vs "🔄 續開同療程 (同適應症、同療程)".
+     - Page 2 top (above Tier 1/2): In Renewal mode, render a dedicated pinned card for
+       current active antibiotic(s) with 4-color clinical status lights:
+       * 🟢 Green : Appropriate ongoing course -> 1-click renew.
+       * 🔵 Blue  : IV >= 48-72h & dual IV+PO formulary (excluding Vancomycin) -> 1-click IV-to-PO step-down or renew IV.
+       * 🟡 Amber : Reached/exceeded typical site duration or safety demotion -> review stop/shorten/switch.
+       * 🔴 Red   : New contraindication, allergy, pregnancy, or site PK/PD mismatch -> warn against blind renewal.
+     - Antigravity Extension Hook: `evaluateEmpiricalToTargetedHook(payload)` is reserved &
+       already wired into the Pinned Card renderer so Antigravity can plug in the hospital's
+       existing empirical-to-targeted auto escalation/de-escalation engine seamlessly.
+  5. Demo / IT Simulation Controls:
      - Hidden inside the top-right "⚙️ HIS 模擬資料 / IT 規格" modal so the human-facing
        clinical screen stays clean while IT/clinicians can test any HIS abnormal payload
        or copy the full JSON specification for AI code generation.
@@ -35,10 +46,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>適應症導向抗生素處方系統 (IBP) v9 — 院內完整處方集 IV/PO 版</title>
+<title>適應症導向抗生素處方系統 (IBP) v11 — 串接院內 ASA 抗菌譜分階與自動升降階引擎</title>
 <script type="application/json" id="his-ibp-system-spec">
 {
-  "spec_version": "IBP-HIS-Spec-v9.0-Complete-Formulary",
+  "spec_version": "IBP-HIS-Spec-v11.0-CSMUH-ASA-Engine",
   "system_name": "適應症導向抗生素處方系統 (Indication-Based Prescribing, IBP)",
   "purpose": "提供醫院資訊室與 AI 開發工具之完整功能原型與規格藍圖。採用『先確認 HIS 自動帶入之病人資料與處方適應症（第一頁）→ 再呈現優先順序排序之抗生素選擇清單（下一頁）』兩頁式流程。",
   "core_ui_principles": {
@@ -891,8 +902,342 @@
         "note": ""
       }
     }
+  },
+  "renewal_mode_and_pinned_card": {
+    "order_modes": {
+      "new": "🆕 新開療程（初次開立或新感染適應症）",
+      "renew": "🔄 續開同療程（同適應症、同療程延續或銜接）"
+    },
+    "his_active_course_api": "GET /his/patient/{id}/active-antimicrobial-orders",
+    "clean_ui_rule": "Card 1 僅在病人目前有進行中抗生素醫囑時才顯示『進行中抗生素療程』摘要；無用藥時隱藏。",
+    "page2_pinned_card_rule": "續開模式下，於第二頁最上方（優先推薦之上）建立獨立區塊『🔄 目前療程使用中（原藥置頂狀態卡）』，不混入客觀指引之『最推薦／次推薦』順位，並依四色燈號提供快捷操作。",
+    "status_lights": {
+      "green": "療程進行中且符合目前情境與安全體質 ➔ 提供一鍵續開。",
+      "blue": "原藥為 IV 且已使用 >= 48–72hr（Day >= 2），且本院處方集具備全身性口服對等劑型（排除 Vancomycin，因 PO Vancomycin 僅限 CDI 非全身吸收）➔ 同時提供『轉開同藥口服 (PO)』與『維持原針劑續開 (IV)』。",
+      "amber": "已達該感染部位建議療程上限（例如 CAP >=7d、膀胱炎 >=5d、IAI >=7d）或出現檢驗/安全降順位警訊 ➔ 提醒評估停藥、縮短療程或換藥。",
+      "red": "新出現絕對禁忌／嚴重過敏／懷孕／該部位 PK-PD 不適（原藥落入 notRec 區）或安全警訊合併逾建議天數 ➔ 紅燈警示不建議直接續開，引導改選下方推薦藥品。"
+    },
+    "iv_to_po_excluded_drugs": [
+      "Vancomycin (PO 為腸腔局部 CDI 專用，不可作為全身 IV-to-PO 降階)"
+    ]
+  },
+  "antigravity_extension_hooks": {
+    "empirical_to_targeted_engine": {
+      "function_name": "evaluateEmpiricalToTargetedHook(payload)",
+      "dom_hook_attribute": "data-antigravity-hook=\"empirical-to-targeted-escalation-engine\"",
+      "status": "IMPLEMENTED_CSMUH_SCHEMA_WITH_SWAPPABLE_MASTER_TABLES",
+      "purpose": "已依臨床抗生素管理需求實作『抗菌譜分階 (Grade / ASC_Score) ＋ 藥敏參照藥物 ＋ 臨床菌株通則 (ByClinical / HighDose) ＋ R/NoAnti/降階候選 ＋ EHL 有效剩餘時數 ＋ 5 種標準化不同意理由』引擎，並結合 IBP 感染部位 PK/PD 與安全體質防呆。主檔以獨立 JSON 區塊封裝，資訊室可依院內既有抗生素分階與菌株通則主檔直接零改寫替換，或正式上線時改由 HIS 後端統一餵入。",
+      "input_payload_schema": {
+        "orderMode": "new | renew",
+        "activeCourse": "{ startDate, purpose, pathogen, bacSite, secondarySite, funSite, drugs: [{ name, route, day }] }",
+        "strategy": "empirical | preemptive | targeted",
+        "selectedCultures": "Array<CultureObject>",
+        "primarySite": "string",
+        "secondarySite": "string",
+        "severity": "mild | severe",
+        "renalKey": "normal | ckd | hd | cvvhd | capd",
+        "safety": "state.safety object",
+        "formulary": "FORMULARY map"
+      },
+      "expected_return_schema": {
+        "status": "deescalate | escalate | maintain | trim_redundant",
+        "headline": "string (e.g., '⬇️ 培養結果可降階至窄效首選')",
+        "rationale": "string",
+        "perDrugVerdict": {
+          "<DrugName>": "{ light: 'green'|'blue'|'amber'|'red', badge: string, message: string }"
+        },
+        "suggestedDrugs": "string[] (藥物名稱清單，將於第二頁標示升降階徽章)",
+        "guards": "{ keepAnaerobeGuard: boolean, keepAntiPsaGuard: boolean, isDualSitePartial: boolean }"
+      }
+    }
+  },
+  "csmuh_existing_deescalation_integration": {
+    "overview": "本原型之升降階邏輯對齊院內既有抗生素降階輔助與敏感性分析概念（Grade 抗生素分階、ASC_Score、ByClinical 菌株通則、EHL 有效剩餘時數、標準化不同意降階理由）。正式導入建議由資訊室評估由 HIS 後端服務統一銜接院內既有升降階引擎，避免維護兩套規則。",
+    "integration_questions_for_it": [
+      "請資訊室確認院內既有『抗生素降階輔助／敏感性分析』後端服務是否可提供即時查詢介面，將病人培養藥敏、分階 (Grade)、ASC_Score 與菌株通則結果注入 evaluateEmpiricalToTargetedHook(payload)。",
+      "請資訊室確認 IBP 續開畫面中醫師填寫之『不降階／維持原藥理由（代碼 1/2/3/4/9）』，是否可同步回寫至院內既有的降階回覆紀錄以統一感管稽核口徑。",
+      "請資訊室確認院內既有 ASA 藥品分階表與臨床菌株敏感性通則表是否可定期匯出 JSON 供主檔同步。"
+    ],
+    "asa_and_status_data_contract": {
+      "asa_item_fields": [
+        "GenericNameLab (檢驗藥敏項目名)",
+        "Grade (抗生素分階，由小到大為窄效到廣效)",
+        "ASC_Score (Antibacterial Spectrum Score，由小到大為窄效到廣效)",
+        "ReportValue1 ('S'|'I'|'R')",
+        "ByClinical (boolean，是否依臨床菌株通則推導)",
+        "HighDose (boolean，是否須採高劑量)",
+        "HasActiveNow (boolean，病人目前是否正在使用)",
+        "IsDownGradeCandidateNow (boolean，是否為可降階候選)",
+        "DrugSets: [{ ItemCode, ItemName, Atc7Code }]"
+      ],
+      "status_metrics": [
+        "effectiveHoursLeft (EHL：報告產出後 48 小時降階黃金剩餘時數)",
+        "NthDaySampling (採檢日為住院第 N 天：<=2 天屬社區型，>=3 天列入院內感染參考)",
+        "downGradeCandidateScore (分階與抗菌譜降幅綜合分數)"
+      ],
+      "ui_decision_mapping": {
+        "R": "HasActiveNow && ReportValue1 === 'R' -> 紅燈升階/換藥警示 (status: 'escalate')",
+        "NoAnti": "有藥敏報告但現行用藥皆無有效涵蓋 -> 紅燈無有效涵蓋警示 (status: 'escalate')",
+        "Deescalate": "現行藥具更窄效（低 Grade / 低 ASC_Score）且符合 IBP 部位 PK/PD 與安全體質之有效選項 -> 藍/黃燈降階建議 (status: 'deescalate')",
+        "TrimRedundant": "多藥療程中含與培養菌無關之額外覆蓋（例如純 GNB 仍併 Vancomycin）-> 黃燈精簡冗餘用藥 (status: 'trim_redundant')"
+      }
+    },
+    "clinician_disagree_reasons": [
+      {
+        "code": "1",
+        "label": "1. 病情危急且不穩定 (critical status)"
+      },
+      {
+        "code": "2",
+        "label": "2. 病人為高風險狀態 (high risk patients)"
+      },
+      {
+        "code": "3",
+        "label": "3. 臨床感染型態複雜 (complicated infections)"
+      },
+      {
+        "code": "4",
+        "label": "4. 其他協同感染菌株 (concurrent pathogens)"
+      },
+      {
+        "code": "9",
+        "label": "9. 其他 (可自行輸入原因)"
+      }
+    ],
+    "master_table_swap_guide": {
+      "asa_map_dom_id": "csmuh-asa-drug-map",
+      "bacteria_map_dom_id": "csmuh-bacteria-antibiotics-map",
+      "note": "本原型內建之 Grade 與 ASC_Score 為依台灣常見分階與抗菌譜分數建置之標準預設表；資訊室或感管中心提供院內正式主檔 JSON 後，可直接於右上角『⚙️ HIS 模擬 / IT 規格 -> 📊 院內主檔表』貼上即時套用，或直接替換 HTML 內對應 JSON 區塊。"
+    }
   }
 }
+</script>
+<script type="application/json" id="csmuh-asa-drug-map">
+[
+  {"drug": "Amoxicillin", "labName": "Ampicillin", "atc7": "J01CA04", "grade": 1, "ascScore": 2, "refDrug": "Ampicillin", "spectrum": "narrow_gpc_gnb"},
+  {"drug": "Ampicillin", "labName": "Ampicillin", "atc7": "J01CA01", "grade": 1, "ascScore": 2, "refDrug": null, "spectrum": "narrow_gpc_gnb"},
+  {"drug": "Dicloxacillin", "labName": "Oxacillin", "atc7": "J01CF01", "grade": 1, "ascScore": 1, "refDrug": "Oxacillin", "spectrum": "gpc_mssa"},
+  {"drug": "Oxacillin", "labName": "Oxacillin", "atc7": "J01CF04", "grade": 1, "ascScore": 1, "refDrug": null, "spectrum": "gpc_mssa"},
+  {"drug": "Cephalexin", "labName": "Cefazolin", "atc7": "J01DB01", "grade": 1, "ascScore": 3, "refDrug": "Cefazolin", "spectrum": "narrow_gpc_gnb"},
+  {"drug": "Cefazolin", "labName": "Cefazolin", "atc7": "J01DB04", "grade": 1, "ascScore": 3, "refDrug": null, "spectrum": "narrow_gpc_gnb"},
+  {"drug": "Cefaclor", "labName": "Cefuroxime", "atc7": "J01DC04", "grade": 1, "ascScore": 4, "refDrug": "Cefazolin", "spectrum": "narrow_gpc_gnb"},
+  {"drug": "Clindamycin", "labName": "Clindamycin", "atc7": "J01FF01", "grade": 1, "ascScore": 4, "refDrug": null, "spectrum": "gpc_anaerobe"},
+  {"drug": "Doxycycline", "labName": "Tetracycline", "atc7": "J01AA02", "grade": 1, "ascScore": 5, "refDrug": null, "spectrum": "atypical_gpc"},
+  {"drug": "Minocycline", "labName": "Minocycline", "atc7": "J01AA08", "grade": 2, "ascScore": 5, "refDrug": null, "spectrum": "atypical_crab"},
+  {"drug": "TMP-SMX", "labName": "Trimethoprim/Sulfamethoxazole", "atc7": "J01EE01", "grade": 1, "ascScore": 4, "refDrug": null, "spectrum": "gnb_gpc"},
+  {"drug": "Azithromycin", "labName": "Erythromycin", "atc7": "J01FA10", "grade": 1, "ascScore": 4, "refDrug": null, "spectrum": "atypical"},
+  {"drug": "Clarithromycin", "labName": "Erythromycin", "atc7": "J01FA09", "grade": 1, "ascScore": 4, "refDrug": "Azithromycin", "spectrum": "atypical"},
+  {"drug": "Metronidazole", "labName": "Metronidazole", "atc7": "J01XD01", "grade": 1, "ascScore": 2, "refDrug": null, "spectrum": "anaerobe"},
+  {"drug": "Fusidate Na", "labName": "Fusidic acid", "atc7": "J01XC01", "grade": 1, "ascScore": 2, "refDrug": null, "spectrum": "gpc_mrsa"},
+  {"drug": "Pipemidic Acid", "labName": "Nalidixic acid", "atc7": "J01MB04", "grade": 1, "ascScore": 2, "refDrug": "Ciprofloxacin", "spectrum": "uti_only"},
+  {"drug": "Amo-Clav", "labName": "Amoxicillin/Clavulanate", "atc7": "J01CR02", "grade": 2, "ascScore": 5, "refDrug": null, "spectrum": "community_broad"},
+  {"drug": "Ampi-Sulb", "labName": "Ampicillin/Sulbactam", "atc7": "J01CR01", "grade": 2, "ascScore": 5, "refDrug": "Amo-Clav", "spectrum": "community_broad"},
+  {"drug": "Cefoxitin", "labName": "Cefoxitin", "atc7": "J01DC01", "grade": 2, "ascScore": 5, "refDrug": null, "spectrum": "gnb_anaerobe"},
+  {"drug": "Flomoxef", "labName": "Flomoxef", "atc7": "J01DC14", "grade": 2, "ascScore": 5, "refDrug": "Cefoxitin", "spectrum": "gnb_anaerobe"},
+  {"drug": "Cefixime", "labName": "Ceftriaxone", "atc7": "J01DD08", "grade": 2, "ascScore": 4, "refDrug": "Ceftriaxone", "spectrum": "gnb"},
+  {"drug": "Ceftriaxone", "labName": "Ceftriaxone", "atc7": "J01DD04", "grade": 2, "ascScore": 5, "refDrug": null, "spectrum": "gnb_gpc"},
+  {"drug": "Cefotaxime", "labName": "Cefotaxime", "atc7": "J01DD01", "grade": 2, "ascScore": 5, "refDrug": "Ceftriaxone", "spectrum": "gnb_gpc"},
+  {"drug": "Gentamicin", "labName": "Gentamicin", "atc7": "J01GB03", "grade": 2, "ascScore": 5, "refDrug": null, "spectrum": "gnb"},
+  {"drug": "Amikacin", "labName": "Amikacin", "atc7": "J01GB06", "grade": 2, "ascScore": 6, "refDrug": null, "spectrum": "gnb_psa"},
+  {"drug": "Ciprofloxacin", "labName": "Ciprofloxacin", "atc7": "J01MA02", "grade": 2, "ascScore": 6, "refDrug": null, "spectrum": "gnb_psa"},
+  {"drug": "Levofloxacin", "labName": "Levofloxacin", "atc7": "J01MA12", "grade": 2, "ascScore": 7, "refDrug": null, "spectrum": "gnb_psa_atypical"},
+  {"drug": "Moxifloxacin", "labName": "Moxifloxacin", "atc7": "J01MA14", "grade": 2, "ascScore": 8, "refDrug": null, "spectrum": "resp_anaerobe"},
+  {"drug": "Nemonoxacin", "labName": "Nemonoxacin", "atc7": "J01MB08", "grade": 2, "ascScore": 7, "refDrug": "Levofloxacin", "spectrum": "resp_gpc"},
+  {"drug": "Fosfomycin", "labName": "Fosfomycin", "atc7": "J01XX01", "grade": 2, "ascScore": 5, "refDrug": null, "spectrum": "gnb_vre"},
+  {"drug": "Ceftazidime", "labName": "Ceftazidime", "atc7": "J01DD02", "grade": 3, "ascScore": 6, "refDrug": null, "spectrum": "anti_psa"},
+  {"drug": "Cefepime", "labName": "Cefepime", "atc7": "J01DE01", "grade": 3, "ascScore": 7, "refDrug": null, "spectrum": "anti_psa"},
+  {"drug": "Cefo-Sulb", "labName": "Cefoperazone/Sulbactam", "atc7": "J01DD62", "grade": 3, "ascScore": 8, "refDrug": null, "spectrum": "anti_psa_anaerobe"},
+  {"drug": "Pip-Taz", "labName": "Piperacillin/Tazobactam", "atc7": "J01CR05", "grade": 3, "ascScore": 8, "refDrug": null, "spectrum": "anti_psa_anaerobe"},
+  {"drug": "Ertapenem", "labName": "Ertapenem", "atc7": "J01DH03", "grade": 3, "ascScore": 7, "refDrug": null, "spectrum": "esbl_anaerobe"},
+  {"drug": "Ceftaroline", "labName": "Ceftaroline", "atc7": "J01DI02", "grade": 3, "ascScore": 7, "refDrug": null, "spectrum": "mrsa_gnb"},
+  {"drug": "Vancomycin", "labName": "Vancomycin", "atc7": "J01XA01", "grade": 3, "ascScore": 5, "refDrug": null, "spectrum": "anti_mrsa"},
+  {"drug": "Teicoplanin", "labName": "Teicoplanin", "atc7": "J01XA02", "grade": 3, "ascScore": 5, "refDrug": "Vancomycin", "spectrum": "anti_mrsa"},
+  {"drug": "Daptomycin", "labName": "Daptomycin", "atc7": "J01XX09", "grade": 4, "ascScore": 5, "refDrug": null, "spectrum": "anti_mrsa_vre"},
+  {"drug": "Linezolid", "labName": "Linezolid", "atc7": "J01XX08", "grade": 4, "ascScore": 6, "refDrug": null, "spectrum": "anti_mrsa_vre"},
+  {"drug": "Tigecycline", "labName": "Tigecycline", "atc7": "J01AA12", "grade": 4, "ascScore": 10, "refDrug": null, "spectrum": "mdro_broad"},
+  {"drug": "Meropenem", "labName": "Meropenem", "atc7": "J01DH02", "grade": 4, "ascScore": 10, "refDrug": null, "spectrum": "carbapenem_psa"},
+  {"drug": "Imipenem/Cilastatin", "labName": "Imipenem", "atc7": "J01DH51", "grade": 4, "ascScore": 11, "refDrug": "Meropenem", "spectrum": "carbapenem_psa"},
+  {"drug": "Polymyxin B", "labName": "Colistin", "atc7": "J01XB02", "grade": 4, "ascScore": 9, "refDrug": "Polymyxin E", "spectrum": "mdro_gnb"},
+  {"drug": "Polymyxin E", "labName": "Colistin", "atc7": "J01XB01", "grade": 4, "ascScore": 9, "refDrug": null, "spectrum": "mdro_gnb"},
+  {"drug": "Inhaled Polymyxin E", "labName": "Colistin", "atc7": "J01XB01", "grade": 4, "ascScore": 9, "refDrug": "Polymyxin E", "spectrum": "mdro_gnb_inh"},
+  {"drug": "Ceftazidime-avibactam", "labName": "Ceftazidime/Avibactam", "atc7": "J01DD52", "grade": 5, "ascScore": 12, "refDrug": null, "spectrum": "novel_cre"},
+  {"drug": "Ceftolozane-tazobactam", "labName": "Ceftolozane/Tazobactam", "atc7": "J01DI54", "grade": 5, "ascScore": 11, "refDrug": null, "spectrum": "novel_psa"},
+  {"drug": "Cefiderocol", "labName": "Cefiderocol", "atc7": "J01DI04", "grade": 5, "ascScore": 13, "refDrug": null, "spectrum": "novel_mdro"},
+  {"drug": "Aztreonam-avibactam", "labName": "Aztreonam/Avibactam", "atc7": "J01DF51", "grade": 5, "ascScore": 12, "refDrug": null, "spectrum": "novel_mbl"},
+  {"drug": "Fidaxomicin", "labName": "Fidaxomicin", "atc7": "A07AA12", "grade": 5, "ascScore": 2, "refDrug": null, "spectrum": "cdi"}
+]
+</script>
+<script type="application/json" id="csmuh-bacteria-antibiotics-map">
+[
+  {
+    "id": "rule_mssa_surrogate",
+    "bacteriaSpp": "Staphylococcus aureus (MSSA)",
+    "triggerLabDrug": "Oxacillin",
+    "triggerLabResult": "S",
+    "description": "MSSA 通則：Oxacillin 敏感即可推導 Cefazolin / Dicloxacillin / Cephalexin / Amo-Clav / Ampi-Sulb 具臨床療效，無需保留抗 MRSA 糖肽類或抗綠膿桿菌廣效藥。",
+    "clinicalRules": [
+      {"drug": "Oxacillin", "susceptibility": "S", "highDose": false},
+      {"drug": "Cefazolin", "susceptibility": "S", "highDose": false},
+      {"drug": "Dicloxacillin", "susceptibility": "S", "highDose": false},
+      {"drug": "Cephalexin", "susceptibility": "S", "highDose": false},
+      {"drug": "Amo-Clav", "susceptibility": "S", "highDose": false},
+      {"drug": "Ampi-Sulb", "susceptibility": "S", "highDose": false},
+      {"drug": "Vancomycin", "susceptibility": "S", "highDose": false},
+      {"drug": "Teicoplanin", "susceptibility": "S", "highDose": false}
+    ]
+  },
+  {
+    "id": "rule_mrsa_bl_resist",
+    "bacteriaSpp": "Staphylococcus aureus (MRSA)",
+    "triggerLabDrug": "Oxacillin",
+    "triggerLabResult": "R",
+    "description": "MRSA 通則：Oxacillin 抗藥即推導傳統 Beta-lactam（含頭孢、Pip-Taz、Carbapenem；不含 Ceftaroline）臨床皆為 R。",
+    "clinicalRules": [
+      {"drug": "Cefazolin", "susceptibility": "R", "highDose": false},
+      {"drug": "Oxacillin", "susceptibility": "R", "highDose": false},
+      {"drug": "Ampi-Sulb", "susceptibility": "R", "highDose": false},
+      {"drug": "Amo-Clav", "susceptibility": "R", "highDose": false},
+      {"drug": "Ceftriaxone", "susceptibility": "R", "highDose": false},
+      {"drug": "Pip-Taz", "susceptibility": "R", "highDose": false},
+      {"drug": "Cefepime", "susceptibility": "R", "highDose": false},
+      {"drug": "Meropenem", "susceptibility": "R", "highDose": false},
+      {"drug": "Ceftaroline", "susceptibility": "S", "highDose": false}
+    ]
+  },
+  {
+    "id": "rule_esbl_cephalosporin_resist",
+    "bacteriaSpp": "E. coli (ESBL+)",
+    "triggerLabDrug": "Ceftriaxone",
+    "triggerLabResult": "R",
+    "description": "ESBL 產酶腸桿菌通則：菌血症／深部感染判讀頭孢與 Pip-Taz 臨床無效 (R)，優先選用 Carbapenem（非休克可優先降階至無抗 PsA 之 Ertapenem）。",
+    "clinicalRules": [
+      {"drug": "Cefazolin", "susceptibility": "R", "highDose": false},
+      {"drug": "Ceftriaxone", "susceptibility": "R", "highDose": false},
+      {"drug": "Cefotaxime", "susceptibility": "R", "highDose": false},
+      {"drug": "Ceftazidime", "susceptibility": "R", "highDose": false},
+      {"drug": "Cefepime", "susceptibility": "R", "highDose": false},
+      {"drug": "Ampi-Sulb", "susceptibility": "R", "highDose": false},
+      {"drug": "Amo-Clav", "susceptibility": "R", "highDose": false},
+      {"drug": "Pip-Taz", "susceptibility": "R", "highDose": false},
+      {"drug": "Ertapenem", "susceptibility": "S", "highDose": false},
+      {"drug": "Meropenem", "susceptibility": "S", "highDose": false}
+    ]
+  },
+  {
+    "id": "rule_ecoli_wt_surrogate",
+    "bacteriaSpp": "Escherichia coli (Non-ESBL)",
+    "triggerLabDrug": "Cefazolin",
+    "triggerLabResult": "S",
+    "description": "野生株 E. coli 通則：Cefazolin 敏感推導 Cephalexin 敏感；Ceftriaxone 敏感推導 Cefotaxime / Cefixime 敏感，可由抗 PsA 藥物安全降階。",
+    "clinicalRules": [
+      {"drug": "Cefazolin", "susceptibility": "S", "highDose": false},
+      {"drug": "Cephalexin", "susceptibility": "S", "highDose": false},
+      {"drug": "Ceftriaxone", "susceptibility": "S", "highDose": false},
+      {"drug": "Cefotaxime", "susceptibility": "S", "highDose": false},
+      {"drug": "Cefixime", "susceptibility": "S", "highDose": false}
+    ]
+  },
+  {
+    "id": "rule_psa_intrinsic_and_hd",
+    "bacteriaSpp": "Pseudomonas aeruginosa (Non-MDR)",
+    "triggerLabDrug": "Ceftazidime",
+    "triggerLabResult": "S",
+    "description": "綠膿桿菌通則：對無抗 PsA 藥物天然抗藥 (R)；Ceftazidime / Cefepime / Pip-Taz 須採抗綠膿高劑量 (HighDose)。",
+    "clinicalRules": [
+      {"drug": "Cefazolin", "susceptibility": "R", "highDose": false},
+      {"drug": "Ceftriaxone", "susceptibility": "R", "highDose": false},
+      {"drug": "Cefotaxime", "susceptibility": "R", "highDose": false},
+      {"drug": "Ertapenem", "susceptibility": "R", "highDose": false},
+      {"drug": "Ampi-Sulb", "susceptibility": "R", "highDose": false},
+      {"drug": "Amo-Clav", "susceptibility": "R", "highDose": false},
+      {"drug": "Moxifloxacin", "susceptibility": "R", "highDose": false},
+      {"drug": "Tigecycline", "susceptibility": "R", "highDose": false},
+      {"drug": "Ceftazidime", "susceptibility": "S", "highDose": true},
+      {"drug": "Cefepime", "susceptibility": "S", "highDose": true},
+      {"drug": "Pip-Taz", "susceptibility": "S", "highDose": true}
+    ]
+  },
+  {
+    "id": "rule_psa_mdr_hd",
+    "bacteriaSpp": "Pseudomonas aeruginosa (MDR)",
+    "triggerLabDrug": "Meropenem",
+    "triggerLabResult": "R",
+    "description": "MDR/DTR 綠膿桿菌通則：傳統抗 PsA Beta-lactam 皆無效 (R)；Ceftolozane-tazobactam 肺炎須雙倍高劑量 (HighDose)。",
+    "clinicalRules": [
+      {"drug": "Pip-Taz", "susceptibility": "R", "highDose": false},
+      {"drug": "Cefepime", "susceptibility": "R", "highDose": false},
+      {"drug": "Ceftazidime", "susceptibility": "R", "highDose": false},
+      {"drug": "Meropenem", "susceptibility": "R", "highDose": false},
+      {"drug": "Ceftolozane-tazobactam", "susceptibility": "S", "highDose": true},
+      {"drug": "Cefiderocol", "susceptibility": "S", "highDose": false}
+    ]
+  },
+  {
+    "id": "rule_crab_sulbactam_hd",
+    "bacteriaSpp": "Acinetobacter baumannii (CRAB)",
+    "triggerLabDrug": "Meropenem",
+    "triggerLabResult": "R",
+    "description": "CRAB 通則：Carbapenem / 頭孢 / Pip-Taz 皆為 R；Ampi-Sulb 聯合療法須採高劑量 Sulbactam (HighDose)。",
+    "clinicalRules": [
+      {"drug": "Ceftriaxone", "susceptibility": "R", "highDose": false},
+      {"drug": "Pip-Taz", "susceptibility": "R", "highDose": false},
+      {"drug": "Cefepime", "susceptibility": "R", "highDose": false},
+      {"drug": "Meropenem", "susceptibility": "R", "highDose": false},
+      {"drug": "Ampi-Sulb", "susceptibility": "I", "highDose": true},
+      {"drug": "Minocycline", "susceptibility": "S", "highDose": true},
+      {"drug": "Polymyxin B", "susceptibility": "S", "highDose": false},
+      {"drug": "Cefiderocol", "susceptibility": "S", "highDose": false}
+    ]
+  },
+  {
+    "id": "rule_kpc_cre",
+    "bacteriaSpp": "Klebsiella pneumoniae (KPC-CRE)",
+    "triggerLabDrug": "Meropenem",
+    "triggerLabResult": "R",
+    "description": "KPC-CRE 通則：所有傳統 Beta-lactam 與 Carbapenem 單用皆為 R；首選 Ceftazidime-avibactam 或 Cefiderocol。",
+    "clinicalRules": [
+      {"drug": "Ceftriaxone", "susceptibility": "R", "highDose": false},
+      {"drug": "Pip-Taz", "susceptibility": "R", "highDose": false},
+      {"drug": "Cefepime", "susceptibility": "R", "highDose": false},
+      {"drug": "Ertapenem", "susceptibility": "R", "highDose": false},
+      {"drug": "Meropenem", "susceptibility": "R", "highDose": false},
+      {"drug": "Ceftazidime-avibactam", "susceptibility": "S", "highDose": false},
+      {"drug": "Cefiderocol", "susceptibility": "S", "highDose": false},
+      {"drug": "Polymyxin E", "susceptibility": "S", "highDose": false}
+    ]
+  },
+  {
+    "id": "rule_vre_hd_dapto",
+    "bacteriaSpp": "Enterococcus faecium (VRE)",
+    "triggerLabDrug": "Vancomycin",
+    "triggerLabResult": "R",
+    "description": "VRE 通則：對 Beta-lactam 與糖肽類抗藥 (R)；Daptomycin 治療 E. faecium 須採 10-12 mg/kg 高劑量 (HighDose)。",
+    "clinicalRules": [
+      {"drug": "Vancomycin", "susceptibility": "R", "highDose": false},
+      {"drug": "Teicoplanin", "susceptibility": "R", "highDose": false},
+      {"drug": "Ampicillin", "susceptibility": "R", "highDose": false},
+      {"drug": "Pip-Taz", "susceptibility": "R", "highDose": false},
+      {"drug": "Meropenem", "susceptibility": "R", "highDose": false},
+      {"drug": "Daptomycin", "susceptibility": "S", "highDose": true},
+      {"drug": "Linezolid", "susceptibility": "S", "highDose": false}
+    ]
+  },
+  {
+    "id": "rule_pssp_narrow",
+    "bacteriaSpp": "Streptococcus pneumoniae (PSSP)",
+    "triggerLabDrug": "Ampicillin",
+    "triggerLabResult": "S",
+    "description": "PSSP 肺炎鏈球菌通則：Ampicillin 敏感即可由三代頭孢、Pip-Taz 或 Carbapenem 安全降階至 Ampicillin / Amoxicillin / Amo-Clav。",
+    "clinicalRules": [
+      {"drug": "Ampicillin", "susceptibility": "S", "highDose": false},
+      {"drug": "Amoxicillin", "susceptibility": "S", "highDose": false},
+      {"drug": "Amo-Clav", "susceptibility": "S", "highDose": false},
+      {"drug": "Ampi-Sulb", "susceptibility": "S", "highDose": false},
+      {"drug": "Ceftriaxone", "susceptibility": "S", "highDose": false},
+      {"drug": "Levofloxacin", "susceptibility": "S", "highDose": false}
+    ]
+  }
+]
 </script>
 <style>
   :root {
@@ -2277,12 +2622,272 @@
     border: 1px dashed #94a3b8;
   }
 
+
+  /* ===== v10 NEW vs. RENEWAL MODE & PINNED ACTIVE REGIMEN CARD ===== */
+  .order-mode-bar {
+    background: #f0f9ff;
+    border: 1.5px solid #7dd3fc;
+    border-radius: 9px;
+    padding: 9px 11px;
+    margin-bottom: 13px;
+  }
+  .active-course-strip {
+    background: #eff6ff;
+    border: 1.5px solid #93c5fd;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .active-drug-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #ffffff;
+    border: 1px solid #93c5fd;
+    color: var(--primary);
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .renew-editor-box {
+    margin-top: 8px;
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .renew-drug-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+  .renew-drug-row:last-child { border-bottom: none; }
+
+  /* Page 2 Pinned Current Regimen Section */
+  .pinned-renewal-wrap {
+    margin-bottom: 16px;
+    border: 2px solid #0284c7;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 35%);
+    padding: 13px 15px;
+    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.12);
+  }
+  .pinned-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .pinned-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .pinned-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 11px;
+  }
+  .pinned-card {
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 12px 14px;
+    border: 2px solid var(--border-strong);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    box-shadow: var(--shadow);
+  }
+  .pinned-card.light-green { border-color: #16a34a; background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 38%); }
+  .pinned-card.light-blue  { border-color: #0284c7; background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 38%); }
+  .pinned-card.light-amber { border-color: #d97706; background: linear-gradient(180deg, #fffbeb 0%, #ffffff 38%); }
+  .pinned-card.light-red   { border-color: #dc2626; background: linear-gradient(180deg, #fef2f2 0%, #ffffff 38%); }
+
+  .pinned-ribbon {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 800;
+  }
+  .pinned-ribbon.light-green { background: #15803d; color: #fff; }
+  .pinned-ribbon.light-blue  { background: #0369a1; color: #fff; }
+  .pinned-ribbon.light-amber { background: #b45309; color: #fff; }
+  .pinned-ribbon.light-red   { background: #b91c1c; color: #fff; }
+
+  .pinned-msg {
+    font-size: 12px;
+    line-height: 1.45;
+    padding: 6px 9px;
+    border-radius: 6px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .pinned-card.light-blue .pinned-msg  { background: #e0f2fe; border-color: #7dd3fc; color: #0c4a6e; }
+  .pinned-card.light-amber .pinned-msg { background: #fef3c7; border-color: #fcd34d; color: #78350f; }
+  .pinned-card.light-red .pinned-msg   { background: #fee2e2; border-color: #fca5a5; color: #7f1d1d; }
+
+  .pinned-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 2px;
+  }
+  .ag-hook-slot {
+    margin-top: 10px;
+    background: #f8fafc;
+    border: 1.5px dashed #94a3b8;
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 12px;
+    color: #334155;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .ag-hook-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: #e2e8f0;
+    color: #0f172a;
+    padding: 2px 7px;
+    border-radius: 5px;
+  }
+  .cart-chip.renew-chip {
+    border-color: #38bdf8;
+    background: #0c4a6e;
+    color: #e0f2fe;
+  }
+  .cart-chip.po-stepdown-chip {
+    border-color: #2dd4bf;
+    background: #134e4a;
+    color: #ccfbf1;
+  }
+
+  /* ===== v11 CSMUH ASA ESCALATION / DE-ESCALATION ENGINE UI ===== */
+  .csmuh-engine-box {
+    margin-top: 11px;
+    border-radius: 10px;
+    border: 1.5px solid #0ea5e9;
+    background: #ffffff;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(15, 76, 129, 0.08);
+  }
+  .csmuh-engine-box.status-escalate { border-color: #dc2626; }
+  .csmuh-engine-box.status-deescalate { border-color: #0284c7; }
+  .csmuh-engine-box.status-trim_redundant { border-color: #d97706; }
+  .csmuh-engine-box.status-maintain { border-color: #16a34a; }
+
+  .csmuh-engine-head {
+    padding: 9px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 800;
+    background: #e0f2fe;
+    color: #0c4a6e;
+  }
+  .csmuh-engine-box.status-escalate .csmuh-engine-head { background: #fee2e2; color: #991b1b; }
+  .csmuh-engine-box.status-trim_redundant .csmuh-engine-head { background: #fef3c7; color: #92400e; }
+  .csmuh-engine-box.status-maintain .csmuh-engine-head { background: #dcfce7; color: #166534; }
+
+  .csmuh-engine-body { padding: 10px 12px; font-size: 12px; color: var(--text); }
+  .csmuh-meta-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .csmuh-meta-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155;
+  }
+  .csmuh-meta-pill.ehl { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  .csmuh-meta-pill.hai { background: #f3e8ff; border-color: #c084fc; color: #6b21a8; }
+  .csmuh-meta-pill.cai { background: #dcfce7; border-color: #86efac; color: #166534; }
+  .csmuh-meta-pill.score { background: #dbeafe; border-color: #60a5fa; color: #1e40af; }
+
+  .csmuh-suggest-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border);
+  }
+  .csmuh-quick-btn {
+    border: 1.5px solid #0284c7; background: #f0f9ff; color: #0369a1;
+    font-size: 11.5px; font-weight: 800; padding: 4px 10px; border-radius: 7px; cursor: pointer;
+    transition: all 0.14s;
+  }
+  .csmuh-quick-btn:hover { background: #0284c7; color: #fff; }
+  .csmuh-quick-btn.escalate { border-color: #dc2626; background: #fef2f2; color: #b91c1c; }
+  .csmuh-quick-btn.escalate:hover { background: #dc2626; color: #fff; }
+
+  .asa-details { margin-top: 9px; border: 1px solid var(--border); border-radius: 8px; background: #f8fafc; }
+  .asa-details summary { padding: 7px 10px; font-size: 11.5px; font-weight: 700; color: var(--primary); cursor: pointer; user-select: none; }
+  .asa-table-wrap { padding: 0 10px 10px 10px; overflow-x: auto; }
+  .asa-table { width: 100%; border-collapse: collapse; font-size: 11.5px; background: #fff; border-radius: 6px; overflow: hidden; }
+  .asa-table th, .asa-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+  .asa-table th { background: #f1f5f9; color: var(--text-muted); font-weight: 700; }
+  .asa-table tr.asa-active-s { background: #dcfce7; font-weight: 700; }
+  .asa-table tr.asa-active-r { background: #fee2e2; font-weight: 700; }
+  .asa-table tr.asa-cand { background: #eff6ff; }
+  .asa-table tr.asa-banned { opacity: 0.55; text-decoration: line-through; }
+
+  .asa-res-pill { display: inline-block; min-width: 22px; text-align: center; font-weight: 800; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; color: #fff; }
+  .asa-res-pill.S { background: #15803d; }
+  .asa-res-pill.I { background: #b45309; }
+  .asa-res-pill.R { background: #dc2626; }
+
+  .asa-tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 3px; }
+  .asa-tag.clinical { background: #ede9fe; color: #5b21b6; border: 1px solid #c4b5fd; }
+  .asa-tag.hd { background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }
+  .asa-tag.ref { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+  .asa-tag.active-now { background: #15803d; color: #fff; }
+  .asa-tag.active-r { background: #dc2626; color: #fff; }
+
+  .drug-card.csmuh-suggested { border-color: #0284c7; box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.16), var(--shadow); }
+  .drug-card.csmuh-suggested.csmuh-escalate { border-color: #dc2626; box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.16), var(--shadow); }
+  .csmuh-card-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; margin-top: 5px; }
+  .csmuh-card-badge.deescalate { background: #e0f2fe; color: #0369a1; border: 1px solid #38bdf8; }
+  .csmuh-card-badge.escalate { background: #fee2e2; color: #b91c1c; border: 1px solid #f87171; }
+  .csmuh-card-badge.maintain { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .grade-asc-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px; font-weight: 700; background: #eef2ff; color: #3730a3;
+    border: 1px solid #c7d2fe; padding: 1px 5px; border-radius: 4px;
+  }
+
+  .disagree-opt-list { display: flex; flex-direction: column; gap: 7px; margin: 10px 0; }
+  .disagree-opt {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    border: 1.5px solid var(--border); border-radius: 8px; background: #fff;
+    cursor: pointer; font-size: 12.5px; font-weight: 600;
+  }
+  .disagree-opt:hover { border-color: var(--primary); background: #f8fafc; }
+  .master-table-scroll { max-height: 210px; overflow-y: auto; border: 1px solid var(--border); border-radius: 7px; margin-bottom: 10px; }
+
 </style>
 </head>
 <body>
 
 <div class="demo-banner">
-  <span class="tag">PROTOTYPE v9</span>
+  <span class="tag">PROTOTYPE v11 · CSMUH ASA Engine</span>
   <span>適應症導向抗生素處方系統 (IBP) 互動展示原型 — 僅供院內流程討論與評估，非正式醫療醫囑系統</span>
 </div>
 
@@ -2453,6 +3058,15 @@
           <div id="inferredTierNote" style="margin-top:7px; padding:7px 10px; border-radius:7px; background:#eff6ff; border:1px solid #bfdbfe; font-size:11.5px; color:#1e3a8a; font-weight:700;"></div>
         </div>
 
+        <!-- 1F. HIS Active Antibiotic Course (ONLY RENDER WHEN PATIENT HAS ACTIVE ANTIBIOTIC ORDERS) -->
+        <div class="sub-section" id="hisActiveCourseSection" style="display:none;" data-his-api="GET /his/patient/{id}/active-antimicrobial-orders" data-render-rule="active-course-only-when-present">
+          <div class="sub-section-title">
+            <span>💊 進行中抗生素療程（HIS 住院醫囑帶入）</span>
+            <span class="src-tag">住院醫囑 / MAR</span>
+          </div>
+          <div id="hisActiveCourseCardBody"></div>
+        </div>
+
       </div>
     </div>
       <!-- CARD 2: Physician Indication Entry -->
@@ -2462,6 +3076,26 @@
         <button class="btn btn-sm btn-light" onclick="resetForm()">重設</button>
       </div>
       <div class="card-body">
+        <!-- 0. Order Mode: New vs. Renewal (Same Indication & Course) -->
+        <div class="order-mode-bar" data-his-component="order-mode-selector">
+          <div class="field-label" style="color:var(--primary); margin-bottom:6px;">
+            <span>0. 處方開立模式（新開 vs. 續開）</span>
+            <span id="orderModeHint" style="font-size:10.5px; color:#0369a1; font-weight:700;">新開療程</span>
+          </div>
+          <div class="seg-group">
+            <button class="seg-btn active" id="modeNewBtn" onclick="setOrderMode('new')">
+              🆕 新開療程
+              <small>初次開立／新適應症</small>
+            </button>
+            <button class="seg-btn" id="modeRenewBtn" onclick="setOrderMode('renew')">
+              🔄 續開同療程
+              <small>原藥置頂狀態卡＋IV轉PO提示</small>
+            </button>
+          </div>
+          <!-- Active Course Preview / Quick Prototype Config when in Renewal Mode -->
+          <div id="renewModeBox" class="renew-editor-box" style="display:none;"></div>
+        </div>
+
         <!-- 1. Purpose -->
         <div class="section-block">
           <div class="field-label">1. 使用目的</div>
@@ -2632,6 +3266,9 @@
       </div>
     </div>
 
+    <!-- Page 2 Pinned Active Regimen Card (Rendered ONLY in Renewal Mode; includes Antigravity Hook) -->
+    <div id="pinnedRenewalContainer" data-antigravity-hook="empirical-to-targeted-escalation-engine"></div>
+
     <div id="drugListContainer"></div>
   </section>
 </main>
@@ -2750,6 +3387,34 @@
   </div>
 </div>
 
+<!-- Structured Disagree / Decline De-escalation Modal (院內標準化不同意降階理由) -->
+<div class="modal-backdrop" id="deescalateDisagreeModal">
+  <div class="modal">
+    <div class="modal-head amber">
+      <strong>📋 不降階／維持原廣效藥理由填報（對齊院內降階回覆表）</strong>
+      <button style="border:none;background:none;font-size:18px;cursor:pointer;" onclick="closeModal('deescalateDisagreeModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px; margin-bottom:8px;">
+        系統依貴院 <strong>ASA 抗菌譜分階 (Grade / ASC_Score)</strong> 判定 <strong id="disagreeDrugName" style="color:var(--primary);"></strong> 具可降階窄效替代藥物。若因臨床考量需維持原藥，請勾選標準化臨床理由（供後續感管稽核與降階回覆紀錄串接）：
+      </p>
+      <div class="disagree-opt-list" id="disagreeOptList">
+        <label class="disagree-opt"><input type="radio" name="csmuhDisagreeCode" value="1"> <span>1. 病情危急且不穩定 (critical status)</span></label>
+        <label class="disagree-opt"><input type="radio" name="csmuhDisagreeCode" value="2"> <span>2. 病人為高風險狀態 (high risk patients)</span></label>
+        <label class="disagree-opt"><input type="radio" name="csmuhDisagreeCode" value="3"> <span>3. 臨床感染型態複雜 (complicated infections)</span></label>
+        <label class="disagree-opt"><input type="radio" name="csmuhDisagreeCode" value="4"> <span>4. 其他協同感染菌株 (concurrent pathogens)</span></label>
+        <label class="disagree-opt"><input type="radio" name="csmuhDisagreeCode" value="9"> <span>9. 其他（請於下方補充臨床理由）</span></label>
+      </div>
+      <div class="field-label">補充說明（選「9. 其他」時必填）：</div>
+      <textarea id="disagreeComment" rows="2" placeholder="例如：等待深部膿瘍引流培養結果、病人仍有低血壓趨勢..."></textarea>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-light" onclick="closeModal('deescalateDisagreeModal')">取消（改選降階藥）</button>
+      <button class="btn btn-amber" onclick="confirmDisagreeDeescalate()">✅ 紀錄理由並維持原藥續開</button>
+    </div>
+  </div>
+</div>
+
 <!-- Soft Stop Override Modal -->
 <div class="modal-backdrop" id="overrideModal">
   <div class="modal">
@@ -2806,8 +3471,9 @@
     </div>
     <div class="modal-body">
       <div class="tab-strip">
-        <button class="tab-btn active" id="itTabSim" onclick="switchItTab('sim')">🧪 模擬 HIS 帶入資料（測試介面變化）</button>
-        <button class="tab-btn" id="itTabSpec" onclick="switchItTab('spec')">📄 資訊室 / AI 開發規格書 (JSON)</button>
+        <button class="tab-btn active" id="itTabSim" onclick="switchItTab('sim')">🧪 模擬 HIS 帶入資料</button>
+        <button class="tab-btn" id="itTabMaster" onclick="switchItTab('master')">📊 院內主檔表（ASA / 菌株通則可匯入）</button>
+        <button class="tab-btn" id="itTabSpec" onclick="switchItTab('spec')">📄 資訊室 / AI 整合規格書 (JSON)</button>
       </div>
 
       <!-- TAB 1: HIS SIMULATOR -->
@@ -2817,9 +3483,14 @@
         </div>
 
         <div class="sim-preset-row">
-          <button class="btn btn-sm btn-light" onclick="applyHisMockProfile('clean_cap')">重設：正常社區型病人（乾淨介面）</button>
-          <button class="btn btn-sm btn-danger" onclick="applyHisMockProfile('icu_shock_crrt')">模擬：ICU 休克 + Levophed + CRRT 2000mL/hr</button>
-          <button class="btn btn-sm btn-amber" onclick="applyHisMockProfile('ihd_allergy_jaundice')">模擬：iHD 洗腎醫囑 + 嚴重過敏 + 黃疸</button>
+          <button class="btn btn-sm btn-primary" style="background:#0369a1;" onclick="applyHisMockProfile('csmuh_deesc_psa_trim')">⬇️ CSMUH 降階＋停冗餘：Meropenem+Vanco → 感受性 PsA</button>
+          <button class="btn btn-sm btn-primary" style="background:#0f766e;" onclick="applyHisMockProfile('csmuh_deesc_ecoli_wt')">⬇️ CSMUH 廣轉窄：Pip-Taz → 野生株 E. coli (Cefazolin)</button>
+          <button class="btn btn-sm btn-danger" onclick="applyHisMockProfile('csmuh_esc_esbl_r')">🚨 CSMUH 紅燈升階 (R)：Ceftriaxone → ESBL+ E. coli</button>
+          <button class="btn btn-sm btn-light" onclick="applyHisMockProfile('clean_cap')">重設：正常社區型新開</button>
+          <button class="btn btn-sm btn-light" style="border:1px solid #0284c7;" onclick="applyHisMockProfile('renew_cap_iv_to_po')">續開：CAP Amo-Clav Day 3 (轉 PO)</button>
+          <button class="btn btn-sm btn-amber" onclick="applyHisMockProfile('renew_icu_day8_warn')">續開：Pip-Taz+Vanco Day 8 + 腎衰</button>
+          <button class="btn btn-sm btn-light" style="border:1px solid #dc2626; color:#b91c1c;" onclick="applyHisMockProfile('icu_shock_crrt')">ICU 休克 + Levophed + CRRT</button>
+          <button class="btn btn-sm btn-light" style="border:1px solid #f59e0b;" onclick="applyHisMockProfile('ihd_allergy_jaundice')">iHD 洗腎 + 嚴重過敏 + 黃疸</button>
         </div>
 
         <!-- Sim 1: Vasopressors -->
@@ -2891,9 +3562,53 @@
             </div>
           </div>
         </div>
+        <!-- Sim 4: HIS Active Antibiotic Course (for testing Renewal Mode & Pinned Status Card) -->
+        <div class="sim-group">
+          <h4>4. 模擬 HIS 進行中抗生素療程（測試「續開模式」與第二頁「原藥置頂狀態卡」）</h4>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+            <button class="pill-btn" id="simCourseNone" onclick="setSimActiveCourse('none')">無進行中抗生素（隱藏）</button>
+            <button class="pill-btn" id="simCourseAmoclav" onclick="setSimActiveCourse('amoclav_d3')">Amo-Clav IV · Day 3 (可轉 PO)</button>
+            <button class="pill-btn" id="simCourseCeft" onclick="setSimActiveCourse('ceft_d2')">Ceftriaxone IV · Day 2 (綠燈續開)</button>
+            <button class="pill-btn" id="simCourseCeftD7" onclick="setSimActiveCourse('ceft_d7')">Ceftriaxone IV · Day 7 (黃燈達上限)</button>
+            <button class="pill-btn" id="simCoursePiptazVanco" onclick="setSimActiveCourse('piptaz_vanco_d8')">Pip-Taz + Vancomycin IV · Day 8</button>
+          </div>
+          <div id="simCourseStatusText" style="font-size:11.5px; color:var(--text-muted);"></div>
+        </div>
       </div>
 
-      <!-- TAB 2: IT / AI SPEC -->
+      <!-- TAB 2: CSMUH MASTER TABLES (ASA + BACTERIA RULES, SWAPPABLE) -->
+      <div id="itPanelMaster" style="display:none;">
+        <div class="alert-box blue" style="margin-bottom:10px;">
+          <div>
+            <strong>📌 院內主檔零改寫替換區</strong>：目前載入標準預設分階表（含 Grade / ASC_Score 與臨床菌株敏感性通則欄位結構）。取得院內真實匯出 JSON 後，貼到下方按「立即套用」即可切換為 100% 院內真實參數。
+          </div>
+        </div>
+        <div class="sim-group">
+          <h4>1. ASA 抗菌譜分階表（Grade / ASC_Score / 藥敏比對參照藥物）— 共 <span id="masterAsaCount">0</span> 筆</h4>
+          <div class="master-table-scroll">
+            <table class="asa-table" id="masterAsaTable"></table>
+          </div>
+        </div>
+        <div class="sim-group">
+          <h4>2. 臨床菌株抗生素敏感性通則表（ByClinical / HighDose）— 共 <span id="masterBactCount">0</span> 條規則</h4>
+          <div class="master-table-scroll">
+            <table class="asa-table" id="masterBactTable"></table>
+          </div>
+        </div>
+        <div class="sim-group">
+          <h4>3. 匯入 / 替換院內主檔 JSON（選填）</h4>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+            <button class="btn btn-sm btn-light" onclick="loadMasterJsonToEditor('asa')">載入目前 ASA 表 JSON</button>
+            <button class="btn btn-sm btn-light" onclick="loadMasterJsonToEditor('bact')">載入目前菌株通則 JSON</button>
+            <button class="btn btn-sm btn-primary" onclick="applyCustomMasterJson()">✅ 套用下方 JSON</button>
+            <button class="btn btn-sm btn-outline-red" onclick="resetMasterTablesToDefault()">↺ 還原內建預設表</button>
+          </div>
+          <textarea id="masterJsonEditor" rows="5" style="font-family:monospace; font-size:11px;" placeholder="點擊上方按鈕檢視 JSON 格式，或直接貼上院內 ASA 分階表 / 菌株通則表 JSON 陣列後按「套用」..."></textarea>
+          <div id="masterImportStatus" style="font-size:11.5px; margin-top:4px; color:var(--text-muted);"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: IT / AI SPEC -->
       <div id="itPanelSpec" style="display:none;">
         <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:8px;">
           以下結構化 JSON 規格已內嵌於本 HTML 檔案的 <code>&lt;script type="application/json" id="his-ibp-system-spec"&gt;</code> 區塊中，資訊室可直接將本檔案或下方規格交由 AI 開發工具串接院內 HIS API：
@@ -4750,16 +5465,110 @@ function getSiteNameById(siteId) {
 }
 
 const CULTURES = [
-  { id: "c_sputum_psa", specimen: "Sputum / BAL", date: "12/27", pathogen: "bacteria", org: "Pseudomonas aeruginosa (MDR)", ast: "S: Ceftolozane-tazobactam, Cefiderocol, Amikacin", sites: ["pneumonia", "lung_abscess", "fn"] },
-  { id: "c_sputum_crab", specimen: "BAL", date: "12/28", pathogen: "bacteria", org: "Acinetobacter baumannii (CRAB)", ast: "S: Cefiderocol, Minocycline, Polymyxin B", sites: ["pneumonia", "lung_abscess"] },
-  { id: "c_urine_kpc", specimen: "Urine", date: "12/28", pathogen: "bacteria", org: "Klebsiella pneumoniae (KPC-CRE)", ast: "S: Ceftazidime-avibactam, Cefiderocol, Polymyxin E", sites: ["cystitis", "cuti_apn", "cauti", "prostatitis"] },
-  { id: "c_blood_esbl", specimen: "Blood", date: "12/27", pathogen: "bacteria", org: "E. coli (ESBL+)", ast: "S: Ertapenem, Meropenem, Amikacin", sites: ["pbsi", "crbsi", "sepsis_unk", "ie", "vascular", "fn", "cuti_apn", "biliary", "liver_abscess"] },
-  { id: "c_blood_mrsa", specimen: "Blood", date: "12/26", pathogen: "bacteria", org: "Staphylococcus aureus (MRSA)", ast: "S: Vancomycin, Teicoplanin, Daptomycin, Linezolid", sites: ["pbsi", "crbsi", "sepsis_unk", "ie", "vascular", "fn", "pji", "osteomyelitis"] },
-  { id: "c_ascites_vre", specimen: "Ascites / Bile", date: "12/27", pathogen: "bacteria", org: "Enterococcus faecium (VRE) + B. fragilis", ast: "S: Daptomycin, Linezolid, Metronidazole", sites: ["biliary", "peritonitis", "iai_abscess", "liver_abscess"] },
-  { id: "c_stool_cdiff", specimen: "Stool PCR", date: "12/28", pathogen: "bacteria", org: "Clostridioides difficile (Toxin A/B +)", ast: "適用：Fidaxomicin / 口服 Vancomycin", sites: ["cdi"] },
-  { id: "c_csf_crab", specimen: "CSF", date: "12/27", pathogen: "bacteria", org: "Acinetobacter baumannii (CRAB)", ast: "S: Cefiderocol (需 ID 評估)", sites: ["meningitis", "brain_abscess", "cns_postop"] },
-  { id: "c_wound_mssa", specimen: "Wound / Pus", date: "12/28", pathogen: "bacteria", org: "Staphylococcus aureus (MSSA)", ast: "S: Oxacillin, Cefazolin", sites: ["cellulitis", "dfi", "nec_fasc", "septic_arthritis", "osteomyelitis", "pji", "urti"] },
-  { id: "c_scrub_pcr", specimen: "Blood PCR / IFA", date: "12/28", pathogen: "bacteria", org: "Orientia tsutsugamushi (恙蟲病陽性)", ast: "首選：Doxycycline / Minocycline", sites: ["scrub_q"] },
+  {
+    id: "c_blood_ecoli_wt", specimen: "Blood", date: "12/29", pathogen: "bacteria",
+    org: "Escherichia coli (Non-ESBL, 社區野生株)", bacteriaSpp: "Escherichia coli (Non-ESBL)",
+    admitDay: 1, reportHoursAgo: 10,
+    ast: "S: Cefazolin, Ceftriaxone, Ciprofloxacin, Pip-Taz, Meropenem | R: Ampicillin",
+    labAst: { "Ampicillin": "R", "Cefazolin": "S", "Cefoxitin": "S", "Amo-Clav": "S", "Ceftriaxone": "S", "Ciprofloxacin": "S", "Levofloxacin": "S", "TMP-SMX": "S", "Pip-Taz": "S", "Cefepime": "S", "Ertapenem": "S", "Meropenem": "S" },
+    sites: ["pbsi", "crbsi", "sepsis_unk", "cuti_apn", "cauti", "cystitis", "biliary", "peritonitis", "liver_abscess"]
+  },
+  {
+    id: "c_sputum_psa_wt", specimen: "Sputum / BAL", date: "12/29", pathogen: "bacteria",
+    org: "Pseudomonas aeruginosa (感受性株)", bacteriaSpp: "Pseudomonas aeruginosa (Non-MDR)",
+    admitDay: 5, reportHoursAgo: 14,
+    ast: "S: Ceftazidime, Cefepime, Pip-Taz, Ciprofloxacin, Levofloxacin, Meropenem",
+    labAst: { "Ceftazidime": "S", "Cefepime": "S", "Pip-Taz": "S", "Cefo-Sulb": "S", "Ciprofloxacin": "S", "Levofloxacin": "S", "Amikacin": "S", "Meropenem": "S", "Imipenem/Cilastatin": "S" },
+    sites: ["pneumonia", "lung_abscess", "fn", "cuti_apn", "cauti", "pbsi", "sepsis_unk"]
+  },
+  {
+    id: "c_sputum_pssp", specimen: "Sputum / Blood", date: "12/29", pathogen: "bacteria",
+    org: "Streptococcus pneumoniae (PSSP)", bacteriaSpp: "Streptococcus pneumoniae (PSSP)",
+    admitDay: 1, reportHoursAgo: 8,
+    ast: "S: Ampicillin, Amo-Clav, Ceftriaxone, Levofloxacin, Moxifloxacin",
+    labAst: { "Ampicillin": "S", "Amo-Clav": "S", "Ceftriaxone": "S", "Levofloxacin": "S", "Moxifloxacin": "S", "Pip-Taz": "S", "Meropenem": "S", "Vancomycin": "S" },
+    sites: ["pneumonia", "urti", "pbsi", "meningitis"]
+  },
+  {
+    id: "c_sputum_psa", specimen: "Sputum / BAL", date: "12/27", pathogen: "bacteria",
+    org: "Pseudomonas aeruginosa (MDR)", bacteriaSpp: "Pseudomonas aeruginosa (MDR)",
+    admitDay: 9, reportHoursAgo: 6,
+    ast: "S: Ceftolozane-tazobactam, Cefiderocol, Amikacin | R: Pip-Taz, Cefepime, Meropenem",
+    labAst: { "Pip-Taz": "R", "Cefepime": "R", "Ceftazidime": "R", "Meropenem": "R", "Levofloxacin": "R", "Ciprofloxacin": "R", "Amikacin": "S", "Ceftolozane-tazobactam": "S", "Cefiderocol": "S", "Polymyxin B": "S" },
+    sites: ["pneumonia", "lung_abscess", "fn"]
+  },
+  {
+    id: "c_sputum_crab", specimen: "BAL", date: "12/28", pathogen: "bacteria",
+    org: "Acinetobacter baumannii (CRAB)", bacteriaSpp: "Acinetobacter baumannii (CRAB)",
+    admitDay: 11, reportHoursAgo: 12,
+    ast: "S: Cefiderocol, Minocycline, Polymyxin B | R: Meropenem, Cefepime, Pip-Taz",
+    labAst: { "Meropenem": "R", "Cefepime": "R", "Pip-Taz": "R", "Ceftriaxone": "R", "Levofloxacin": "R", "Minocycline": "S", "Polymyxin B": "S", "Polymyxin E": "S", "Cefiderocol": "S" },
+    sites: ["pneumonia", "lung_abscess"]
+  },
+  {
+    id: "c_urine_kpc", specimen: "Urine", date: "12/28", pathogen: "bacteria",
+    org: "Klebsiella pneumoniae (KPC-CRE)", bacteriaSpp: "Klebsiella pneumoniae (KPC-CRE)",
+    admitDay: 8, reportHoursAgo: 18,
+    ast: "S: Ceftazidime-avibactam, Cefiderocol, Polymyxin E | R: Meropenem, Ertapenem, Pip-Taz",
+    labAst: { "Meropenem": "R", "Ertapenem": "R", "Cefepime": "R", "Pip-Taz": "R", "Ceftriaxone": "R", "Ciprofloxacin": "R", "Ceftazidime-avibactam": "S", "Cefiderocol": "S", "Polymyxin E": "S", "Fosfomycin": "S" },
+    sites: ["cystitis", "cuti_apn", "cauti", "prostatitis"]
+  },
+  {
+    id: "c_blood_esbl", specimen: "Blood", date: "12/27", pathogen: "bacteria",
+    org: "E. coli (ESBL+)", bacteriaSpp: "E. coli (ESBL+)",
+    admitDay: 4, reportHoursAgo: 16,
+    ast: "S: Ertapenem, Meropenem, Amikacin | R: Ceftriaxone, Cefepime, Ciprofloxacin",
+    labAst: { "Cefazolin": "R", "Ceftriaxone": "R", "Cefepime": "R", "Ciprofloxacin": "R", "Pip-Taz": "R", "Ertapenem": "S", "Meropenem": "S", "Amikacin": "S" },
+    sites: ["pbsi", "crbsi", "sepsis_unk", "ie", "vascular", "fn", "cuti_apn", "biliary", "liver_abscess"]
+  },
+  {
+    id: "c_blood_mrsa", specimen: "Blood", date: "12/26", pathogen: "bacteria",
+    org: "Staphylococcus aureus (MRSA)", bacteriaSpp: "Staphylococcus aureus (MRSA)",
+    admitDay: 6, reportHoursAgo: 20,
+    ast: "S: Vancomycin, Teicoplanin, Daptomycin, Linezolid | R: Oxacillin",
+    labAst: { "Oxacillin": "R", "Cefazolin": "R", "Vancomycin": "S", "Teicoplanin": "S", "Daptomycin": "S", "Linezolid": "S", "Ceftaroline": "S" },
+    sites: ["pbsi", "crbsi", "sepsis_unk", "ie", "vascular", "fn", "pji", "osteomyelitis", "pneumonia"]
+  },
+  {
+    id: "c_ascites_vre", specimen: "Ascites / Bile", date: "12/27", pathogen: "bacteria",
+    org: "Enterococcus faecium (VRE) + B. fragilis", bacteriaSpp: "Enterococcus faecium (VRE)",
+    admitDay: 7, reportHoursAgo: 15,
+    ast: "S: Daptomycin, Linezolid, Metronidazole | R: Vancomycin, Ampicillin, Meropenem",
+    labAst: { "Vancomycin": "R", "Teicoplanin": "R", "Ampicillin": "R", "Meropenem": "R", "Pip-Taz": "R", "Daptomycin": "S", "Linezolid": "S", "Metronidazole": "S", "Tigecycline": "S" },
+    sites: ["biliary", "peritonitis", "iai_abscess", "liver_abscess"]
+  },
+  {
+    id: "c_stool_cdiff", specimen: "Stool PCR", date: "12/28", pathogen: "bacteria",
+    org: "Clostridioides difficile (Toxin A/B +)", bacteriaSpp: "Clostridioides difficile",
+    admitDay: 5, reportHoursAgo: 10,
+    ast: "適用：Fidaxomicin / 口服 Vancomycin",
+    labAst: { "Fidaxomicin": "S", "Vancomycin": "S", "Metronidazole": "S" },
+    sites: ["cdi"]
+  },
+  {
+    id: "c_csf_crab", specimen: "CSF", date: "12/27", pathogen: "bacteria",
+    org: "Acinetobacter baumannii (CRAB)", bacteriaSpp: "Acinetobacter baumannii (CRAB)",
+    admitDay: 10, reportHoursAgo: 8,
+    ast: "S: Cefiderocol (需 ID 評估) | R: Meropenem, Cefepime",
+    labAst: { "Meropenem": "R", "Cefepime": "R", "Ceftriaxone": "R", "Cefiderocol": "S" },
+    sites: ["meningitis", "brain_abscess", "cns_postop"]
+  },
+  {
+    id: "c_wound_mssa", specimen: "Wound / Pus", date: "12/28", pathogen: "bacteria",
+    org: "Staphylococcus aureus (MSSA)", bacteriaSpp: "Staphylococcus aureus (MSSA)",
+    admitDay: 2, reportHoursAgo: 12,
+    ast: "S: Oxacillin, Cefazolin, Clindamycin, Vancomycin",
+    labAst: { "Oxacillin": "S", "Cefazolin": "S", "Clindamycin": "S", "Vancomycin": "S", "Teicoplanin": "S", "Pip-Taz": "S", "Meropenem": "S" },
+    sites: ["cellulitis", "dfi", "nec_fasc", "septic_arthritis", "osteomyelitis", "pji", "urti", "pbsi", "ie"]
+  },
+  {
+    id: "c_scrub_pcr", specimen: "Blood PCR / IFA", date: "12/28", pathogen: "bacteria",
+    org: "Orientia tsutsugamushi (恙蟲病陽性)", bacteriaSpp: "Orientia tsutsugamushi",
+    admitDay: 1, reportHoursAgo: 6,
+    ast: "首選：Doxycycline / Minocycline",
+    labAst: { "Doxycycline": "S", "Minocycline": "S", "Azithromycin": "S", "Ceftriaxone": "R", "Pip-Taz": "R", "Meropenem": "R" },
+    sites: ["scrub_q"]
+  },
   { id: "c_blood_candida", specimen: "Blood", date: "12/28", pathogen: "fungal", org: "Candida parapsilosis", ast: "S: Fluconazole, Echinocandins", sites: ["candidemia", "iai_candida"] },
   { id: "c_urine_candida", specimen: "Urine", date: "12/28", pathogen: "fungal", org: "Candida albicans (>10⁵ CFU/mL)", ast: "S: Fluconazole", sites: ["fungal_uti"] },
   { id: "c_bal_asp", specimen: "BAL / Sputum", date: "12/27", pathogen: "fungal", org: "Aspergillus fumigatus (GM 2.4)", ast: "首選：Voriconazole / Isavuconazole", sites: ["ipa"] },
@@ -4775,6 +5584,372 @@ const RISK_FACTORS = [
   { id: "r6", text: "已知帶原或近期分離高度抗藥菌（CRE / CRAB / DTR-PsA / VRE）", src: "感管/微檢檔", level: "advanced" }
 ];
 
+// ================= TYPICAL TREATMENT DURATION CAPS (FOR RENEWAL AMBER LIGHT) =================
+const SITE_TYPICAL_DAYS = {
+  urti: 7, pneumonia: 7, lung_abscess: 21,
+  ie: 28, vascular: 28,
+  cystitis: 5, cuti_apn: 10, cauti: 7, prostatitis: 14,
+  biliary: 7, peritonitis: 7, iai_abscess: 10, liver_abscess: 21,
+  gastroenteritis: 5, cdi: 10,
+  pbsi: 14, crbsi: 14, sepsis_unk: 7, fn: 7,
+  meningitis: 14, brain_abscess: 28, cns_postop: 14,
+  cellulitis: 7, dfi: 14, nec_fasc: 14,
+  septic_arthritis: 21, osteomyelitis: 42, pji: 42,
+  scrub_q: 7, lepto: 7, atypical_gen: 7,
+  candidemia: 14, ipa: 42, mucor: 42, fungal_uti: 14,
+  crypto_cns: 14, cns_other_fungal: 42, iai_candida: 14
+};
+
+// Oral Vancomycin (VANCOV) is strictly for luminal CDI, NEVER systemic IV-to-PO step-down
+const IV_TO_PO_EXCLUDED = new Set(["Vancomycin"]);
+
+// ================= CSMUH MASTER TABLES & DISAGREE REASONS (v11) =================
+const CSMUH_DISAGREE_REASONS = {
+  "1": "1. 病情危急且不穩定 (critical status)",
+  "2": "2. 病人為高風險狀態 (high risk patients)",
+  "3": "3. 臨床感染型態複雜 (complicated infections)",
+  "4": "4. 其他協同感染菌株 (concurrent pathogens)",
+  "9": "9. 其他"
+};
+
+let CSMUH_ASA_MAP = JSON.parse(document.getElementById("csmuh-asa-drug-map").textContent);
+let CSMUH_BACT_MAP = JSON.parse(document.getElementById("csmuh-bacteria-antibiotics-map").textContent);
+let CSMUH_MASTER_IS_CUSTOM = false;
+
+function getAsaMeta(drugName) {
+  return CSMUH_ASA_MAP.find(x => x.drug === drugName) || null;
+}
+
+function buildCsmuhAsaListForCulture(culture, activeDrugNames, notRecSet) {
+  if (!culture || culture.pathogen !== "bacteria" || !culture.labAst) return [];
+  const raw = culture.labAst;
+  const activeSet = new Set(activeDrugNames || []);
+  const spp = (culture.bacteriaSpp || culture.org || "").toLowerCase();
+
+  const clinicalOverride = {};
+  CSMUH_BACT_MAP.forEach(rule => {
+    const rSpp = (rule.bacteriaSpp || "").toLowerCase();
+    const sppMatched = spp === rSpp || spp.includes(rSpp) || rSpp.includes(spp);
+    if (!sppMatched) return;
+    const trigVal = raw[rule.triggerLabDrug];
+    if (rule.triggerLabDrug && trigVal && trigVal !== rule.triggerLabResult) return;
+    (rule.clinicalRules || []).forEach(cr => {
+      clinicalOverride[cr.drug] = {
+        result: cr.susceptibility,
+        highDose: Boolean(cr.highDose),
+        byClinical: true,
+        ruleDesc: rule.description || ""
+      };
+    });
+  });
+
+  const rows = [];
+  CSMUH_ASA_MAP.forEach(entry => {
+    const fm = FORMULARY[entry.drug];
+    if (fm && fm.status === "not_imported") return;
+
+    let result = null;
+    let byClinical = false;
+    let highDose = false;
+    let refUsed = null;
+    let ruleDesc = "";
+
+    if (clinicalOverride[entry.drug]) {
+      const ov = clinicalOverride[entry.drug];
+      result = ov.result;
+      byClinical = true;
+      highDose = ov.highDose;
+      ruleDesc = ov.ruleDesc;
+    } else if (raw[entry.drug]) {
+      result = raw[entry.drug];
+    } else if (entry.refDrug && raw[entry.refDrug]) {
+      result = raw[entry.refDrug];
+      refUsed = entry.refDrug;
+    }
+
+    if (!result) return;
+
+    rows.push({
+      drug: entry.drug,
+      labName: entry.labName,
+      atc7: entry.atc7,
+      grade: Number(entry.grade) || 3,
+      ascScore: Number(entry.ascScore) || 5,
+      spectrum: entry.spectrum || "",
+      result,
+      byClinical,
+      highDose,
+      refUsed,
+      ruleDesc,
+      isActiveNow: activeSet.has(entry.drug),
+      isNotRecByIbp: notRecSet ? notRecSet.has(entry.drug) : false,
+      consultRequired: Boolean(DRUGS[entry.drug] && DRUGS[entry.drug].consultRequired)
+    });
+  });
+
+  rows.sort((a, b) => (a.grade - b.grade) || (a.ascScore - b.ascScore) || a.drug.localeCompare(b.drug));
+  return rows;
+}
+
+/**
+ * ============================================================================
+ * [ANTIGRAVITY EXTENSION HOOK — IMPLEMENTED WITH CSMUH ASA ENGINE (v11)]
+ * Empirical-to-Targeted Auto Escalation / De-escalation Engine
+ * ============================================================================
+ */
+function evaluateEmpiricalToTargetedHook(payload) {
+  const {
+    activeCourse, selectedCultures, primarySite, secondarySite,
+    severity, recResult
+  } = payload || {};
+
+  const bacCultures = (selectedCultures || []).filter(c => c.pathogen === "bacteria" && c.labAst);
+  if (bacCultures.length === 0) return null;
+
+  const activeDrugs = (activeCourse && activeCourse.drugs) ? activeCourse.drugs : [];
+  const activeNames = activeDrugs.map(d => d.name);
+  const notRecSet = new Set(((recResult && recResult.notRec) || []).map(x => x.name));
+
+  const allSites = [primarySite, secondarySite].filter(Boolean);
+  const keepAnaerobeGuard = allSites.some(s => ["lung_abscess", "biliary", "peritonitis", "iai_abscess", "liver_abscess", "brain_abscess"].includes(s))
+    || (primarySite === "pneumonia" && state.aspiration);
+  const keepAntiPsaGuard = allSites.includes("fn") || bacCultures.some(c => (c.bacteriaSpp || "").toLowerCase().includes("pseudomonas"));
+  const isDualSitePartial = checkCultureValidation().status === "partial";
+
+  const asaBreakdown = [];
+  const perDrugVerdict = {};
+  const suggestedMeta = {};
+  let overallStatus = "maintain";
+  let hasAnyResistant = false;
+  let hasAnyUncovered = false;
+  let hasAnyDeescalate = false;
+  let hasAnyRedundant = false;
+  let minEhl = 48;
+  let maxDownGradeScore = 0;
+
+  bacCultures.forEach(cult => {
+    const asaRows = buildCsmuhAsaListForCulture(cult, activeNames, notRecSet);
+    const ehl = Math.max(0, 48 - (Number(cult.reportHoursAgo) || 12));
+    const nthDay = Number(cult.admitDay) || 1;
+    const isHai = nthDay >= 3;
+    minEhl = Math.min(minEhl, ehl);
+
+    const activeRows = asaRows.map((row, idx) => ({ ...row, idx })).filter(r => r.isActiveNow);
+    const activeR = activeRows.filter(r => r.result === "R");
+    const activeSI = activeRows.filter(r => r.result === "S" || r.result === "I");
+
+    const viableSI = asaRows
+      .map((row, idx) => ({ ...row, idx }))
+      .filter(r => (r.result === "S" || r.result === "I") && !r.isNotRecByIbp);
+
+    let cultureFlag = "OK";
+    let targetIdx = -1;
+    let narrowerCandidates = [];
+    let dgScore = 0;
+
+    if (activeDrugs.length > 0 && activeR.length > 0) {
+      hasAnyResistant = true;
+      cultureFlag = "R";
+      activeR.forEach(r => {
+        perDrugVerdict[r.drug] = {
+          light: "red",
+          csmuhFlag: "R",
+          grade: r.grade,
+          ascScore: r.ascScore,
+          badge: `🔴 R 抗藥警示（第 ${r.grade} 階 · ASC ${r.ascScore}）`,
+          message: `培養菌株 <i>${cult.org}</i> 對目前使用中之 <b>${r.drug}</b> 判讀為 <b>R（抗藥）</b>${r.byClinical ? "（依菌株抗生素通則）" : ""}，請立即停止原藥並升階／更換為下方藥敏有效品項！`
+        };
+      });
+    }
+
+    if (activeDrugs.length > 0 && activeSI.length === 0) {
+      hasAnyUncovered = true;
+      if (cultureFlag !== "R") cultureFlag = "NoAnti";
+    }
+
+    if (activeSI.length > 0) {
+      const broadestActive = activeSI[activeSI.length - 1];
+      targetIdx = broadestActive.idx;
+
+      narrowerCandidates = viableSI.filter(c =>
+        c.idx < targetIdx &&
+        (c.grade < broadestActive.grade || (c.grade === broadestActive.grade && c.ascScore < broadestActive.ascScore)) &&
+        !c.isActiveNow
+      );
+
+      if (severity === "severe" && broadestActive.drug === "Meropenem") {
+        narrowerCandidates = narrowerCandidates.filter(c => c.drug !== "Ertapenem");
+      }
+      if (isDualSitePartial) {
+        narrowerCandidates = [];
+      }
+
+      if (narrowerCandidates.length > 0) {
+        hasAnyDeescalate = true;
+        cultureFlag = "DEESCALATE";
+        const bestNarrow = narrowerCandidates[0];
+        dgScore = Math.max(1, (broadestActive.grade - bestNarrow.grade) * 3 + (broadestActive.ascScore - bestNarrow.ascScore));
+        maxDownGradeScore = Math.max(maxDownGradeScore, dgScore);
+
+        perDrugVerdict[broadestActive.drug] = {
+          light: ehl <= 12 ? "amber" : "blue",
+          csmuhFlag: "IsDownGradeCandidateNow",
+          grade: broadestActive.grade,
+          ascScore: broadestActive.ascScore,
+          ehl,
+          downGradeScore: dgScore,
+          badge: `⬇️ 可降階候選（第 ${broadestActive.grade} 階 ASC ${broadestActive.ascScore} ➔ 第 ${bestNarrow.grade} 階 ASC ${bestNarrow.ascScore}）`,
+          message: `針對 <i>${cult.org}</i>，現行 <b>${broadestActive.drug}</b> 雖有效 (${broadestActive.result})，但存在更窄效且符合部位安全之選項：<b>${narrowerCandidates.slice(0, 3).map(x => `${x.drug}(${x.grade}階/ASC${x.ascScore})`).join("、")}</b>。降階剩餘黃金時數 EHL ≈ <b>${ehl} hr</b>。`
+        };
+      } else if (!perDrugVerdict[broadestActive.drug]) {
+        perDrugVerdict[broadestActive.drug] = {
+          light: "green",
+          csmuhFlag: "OPTIMAL",
+          grade: broadestActive.grade,
+          ascScore: broadestActive.ascScore,
+          badge: `🟢 符合藥敏窄效（第 ${broadestActive.grade} 階 · ASC ${broadestActive.ascScore}）`,
+          message: `<b>${broadestActive.drug}</b> 對 <i>${cult.org}</i> 有效 (${broadestActive.result})${broadestActive.highDose ? "（⚠️ 依通則須採高劑量）" : ""}，且已無更窄效替代品項；可安心續開或評估轉口服。`
+        };
+      }
+    }
+
+    const pickList = (hasAnyResistant || hasAnyUncovered)
+      ? viableSI.slice(0, 5)
+      : (narrowerCandidates.length > 0 ? narrowerCandidates.slice(0, 5) : viableSI.slice(0, 3));
+
+    pickList.forEach(item => {
+      if (!suggestedMeta[item.drug]) {
+        suggestedMeta[item.drug] = {
+          grade: item.grade,
+          ascScore: item.ascScore,
+          result: item.result,
+          byClinical: item.byClinical,
+          highDose: item.highDose,
+          refUsed: item.refUsed,
+          actionType: (hasAnyResistant || hasAnyUncovered) ? "escalate" : (narrowerCandidates.length > 0 ? "deescalate" : "maintain")
+        };
+      }
+    });
+
+    asaBreakdown.push({
+      cultureId: cult.id,
+      specimen: cult.specimen,
+      org: cult.org,
+      date: cult.date,
+      nthDay,
+      isHai,
+      ehl,
+      cultureFlag,
+      downGradeScore: dgScore,
+      targetIdx,
+      narrowerNames: narrowerCandidates.map(x => x.drug),
+      rows: asaRows
+    });
+  });
+
+  if (activeDrugs.length >= 2) {
+    const hasGramPosCult = bacCultures.some(c => {
+      const s = (c.bacteriaSpp || c.org || "").toLowerCase();
+      return s.includes("staph") || s.includes("mrsa") || s.includes("mssa") || s.includes("enterococ") || s.includes("streptococ") || s.includes("difficile");
+    });
+    const hasAnaerobeCult = bacCultures.some(c => (c.org || "").toLowerCase().includes("fragilis") || (c.org || "").toLowerCase().includes("anaerob"));
+    activeDrugs.forEach(ad => {
+      if (perDrugVerdict[ad.name]) return;
+      const meta = getAsaMeta(ad.name);
+      if (!hasGramPosCult && !isDualSitePartial && meta && ["anti_mrsa", "anti_mrsa_vre"].includes(meta.spectrum)) {
+        hasAnyRedundant = true;
+        perDrugVerdict[ad.name] = {
+          light: "amber",
+          csmuhFlag: "REDUNDANT",
+          grade: meta.grade,
+          ascScore: meta.ascScore,
+          badge: `✂️ 冗餘抗 MRSA 用藥（建議評估停用）`,
+          message: `已勾選之培養報告均為革蘭氏陰性菌、未見 MRSA／抗藥 GPC，建議停用 <b>${ad.name}</b> 以減少腎毒與抗藥壓力。`
+        };
+      } else if (!hasAnaerobeCult && !keepAnaerobeGuard && !isDualSitePartial && ad.name === "Metronidazole") {
+        hasAnyRedundant = true;
+        perDrugVerdict[ad.name] = {
+          light: "amber",
+          csmuhFlag: "REDUNDANT",
+          grade: meta ? meta.grade : 1,
+          ascScore: meta ? meta.ascScore : 2,
+          badge: `✂️ 冗餘厭氧用藥（建議評估停用）`,
+          message: `目前部位與培養結果無厭氧菌覆蓋需求，建議停用 <b>Metronidazole</b>。`
+        };
+      } else if (hasAnyUncovered) {
+        perDrugVerdict[ad.name] = {
+          light: "red",
+          csmuhFlag: "NoAnti",
+          grade: meta ? meta.grade : 3,
+          ascScore: meta ? meta.ascScore : 6,
+          badge: `🔴 NoAnti：無法涵蓋培養菌株`,
+          message: `目前使用中之 <b>${ad.name}</b> 未涵蓋已選培養報告（${bacCultures.map(c => c.org).join("、")}），請立即調整處方！`
+        };
+      }
+    });
+  } else if (activeDrugs.length === 1 && hasAnyUncovered && !perDrugVerdict[activeDrugs[0].name]) {
+    const ad = activeDrugs[0];
+    const meta = getAsaMeta(ad.name);
+    perDrugVerdict[ad.name] = {
+      light: "red",
+      csmuhFlag: "NoAnti",
+      grade: meta ? meta.grade : 3,
+      ascScore: meta ? meta.ascScore : 6,
+      badge: `🔴 NoAnti：未涵蓋培養菌株（需升階／換藥）`,
+      message: `現行 <b>${ad.name}</b> 對培養菌株（${bacCultures.map(c => c.org).join("、")}）缺乏有效活性，請改選下方藥敏有效藥物。`
+    };
+  }
+
+  let headline = "";
+  let rationale = "";
+  const suggestedDrugs = Object.keys(suggestedMeta);
+
+  if (hasAnyResistant || hasAnyUncovered) {
+    overallStatus = "escalate";
+    headline = hasAnyResistant
+      ? "🚨 CSMUH ASA 紅燈警示 (R)：現行用藥對培養菌抗藥，建議立即升階／換藥"
+      : "🚨 CSMUH ASA 紅燈警示 (NoAnti)：現行處方未涵蓋培養菌株，需升階調整";
+    rationale = `已依院內 ASA 分階與菌株通則 (ByClinical) 過濾並排除禁忌/部位不適品項，建議改選：${suggestedDrugs.slice(0, 4).join("、") || "請參考下方推薦或照會感染科"}。`;
+  } else if (hasAnyDeescalate) {
+    overallStatus = "deescalate";
+    headline = hasAnyRedundant
+      ? "⬇️ CSMUH 降階專家建議：可降階至窄效首選 ＋ 精簡冗餘用藥"
+      : "⬇️ CSMUH 降階專家建議：偵測到更窄效 (低 Grade / 低 ASC_Score) 有效替代藥";
+    rationale = `現行廣效用藥已標記為 IsDownGradeCandidateNow（降階分數 ${maxDownGradeScore} · EHL 剩餘 ${minEhl} hr）；建議降階至：${suggestedDrugs.slice(0, 4).join("、")}${hasAnyRedundant ? "，並停用無必要之抗 MRSA／冗餘併藥" : ""}。`;
+  } else if (hasAnyRedundant) {
+    overallStatus = "trim_redundant";
+    headline = "✂️ CSMUH 處方精簡提醒：可停用培養未支持之冗餘併藥";
+    rationale = "主軸抗生素已符合藥敏，但同時開立之額外廣效／抗 MRSA 藥物未獲培養支持，建議精簡處方。";
+  } else {
+    overallStatus = "maintain";
+    headline = isDualSitePartial
+      ? "🟡 雙重感染部分符合：保留廣效覆蓋（暫不強制降階）"
+      : "🟢 CSMUH ASA 評估通過：現行用藥符合藥敏且屬適當窄效階級";
+    rationale = isDualSitePartial
+      ? "因合併之第二感染部位尚無對應培養依據，系統已保留必要之廣效保護，待後續報告再評估降階。"
+      : (activeDrugs.length > 0
+          ? "已檢核 Grade / ASC_Score 與菌株通則，無更窄效替代品項；可安心續開或評估 IV→PO 轉口服。"
+          : `已依培養藥敏與 ASA 分階標示優先建議品項：${suggestedDrugs.slice(0, 4).join("、")}。`);
+  }
+
+  return {
+    status: overallStatus,
+    headline,
+    rationale,
+    perDrugVerdict,
+    suggestedDrugs,
+    suggestedMeta,
+    asaBreakdown,
+    ehl: minEhl,
+    downGradeCandidateScore: maxDownGradeScore,
+    guards: {
+      keepAnaerobeGuard,
+      keepAntiPsaGuard,
+      isDualSitePartial
+    }
+  };
+}
+
 const NHI_OPTIONS = [
   { id: "complicated", label: "1. 複雜性感染" },
   { id: "sepsis", label: "2. 嚴重敗血症" },
@@ -4785,6 +5960,8 @@ const NHI_OPTIONS = [
 // ================= STATE =================
 let state = {
   page: 1,
+  orderMode: "new", // "new" | "renew"
+  hisActiveCourse: null, // null | { startDate, purpose, pathogen, bacSite, secondarySite, funSite, drugs: [{ name, route, day }] }
   routeFilter: "all", // all | iv | po | both | formulary
   pt: { age: 68, sex: "M", weight: 65, cr: 0.79, sofa: 3, apache: 12, cci: 4 },
   vasoMlHr: { norepi: 0, vaso: 0, epi: 0, dopa: 0, dobu: 0 },
@@ -4826,7 +6003,9 @@ let state = {
   consultQueue: [],
   pendingOverride: null,
   pendingConsultDrug: null,
-  pendingAction: null
+  pendingAction: null,
+  pendingDisagree: null,
+  deescalateDisagreeLog: []
 };
 
 // ================= CLINICAL CALCULATORS =================
@@ -5509,15 +6688,91 @@ function openItModal(tab) {
 
 function switchItTab(tab) {
   const isSim = tab === "sim";
+  const isMaster = tab === "master";
+  const isSpec = tab === "spec";
   document.getElementById("itTabSim").classList.toggle("active", isSim);
-  document.getElementById("itTabSpec").classList.toggle("active", !isSim);
+  document.getElementById("itTabMaster").classList.toggle("active", isMaster);
+  document.getElementById("itTabSpec").classList.toggle("active", isSpec);
   document.getElementById("itPanelSim").style.display = isSim ? "block" : "none";
-  document.getElementById("itPanelSpec").style.display = isSim ? "none" : "block";
-  document.getElementById("copySpecBtn").style.display = isSim ? "none" : "inline-block";
-  if (!isSim) {
+  document.getElementById("itPanelMaster").style.display = isMaster ? "block" : "none";
+  document.getElementById("itPanelSpec").style.display = isSpec ? "block" : "none";
+  document.getElementById("copySpecBtn").style.display = isSpec ? "inline-block" : "none";
+  if (isMaster) renderMasterTablesPanel();
+  if (isSpec) {
     const raw = document.getElementById("his-ibp-system-spec").textContent.trim();
     document.getElementById("itSpecPre").textContent = raw;
   }
+}
+
+function renderMasterTablesPanel() {
+  document.getElementById("masterAsaCount").textContent = CSMUH_ASA_MAP.length;
+  document.getElementById("masterBactCount").textContent = CSMUH_BACT_MAP.length;
+  const sortedAsa = [...CSMUH_ASA_MAP].sort((a, b) => (a.grade - b.grade) || (a.ascScore - b.ascScore));
+  document.getElementById("masterAsaTable").innerHTML = `
+    <thead><tr><th>分階 Grade</th><th>ASC Score</th><th>院內藥名</th><th>檢驗藥敏名</th><th>ATC7</th><th>藥敏比對參照藥</th></tr></thead>
+    <tbody>${sortedAsa.map(r => `
+      <tr>
+        <td><b>第 ${r.grade} 階</b></td>
+        <td>${r.ascScore}</td>
+        <td><b>${r.drug}</b></td>
+        <td>${r.labName || "-"}</td>
+        <td><code>${r.atc7 || "-"}</code></td>
+        <td>${r.refDrug ? `<span class="asa-tag ref">參照 ${r.refDrug}</span>` : "-"}</td>
+      </tr>
+    `).join("")}</tbody>
+  `;
+  document.getElementById("masterBactTable").innerHTML = `
+    <thead><tr><th>菌株 (BacteriaSpp)</th><th>觸發條件</th><th>推導臨床藥敏 (ByClinical)</th></tr></thead>
+    <tbody>${CSMUH_BACT_MAP.map(b => `
+      <tr>
+        <td><b><i>${b.bacteriaSpp}</i></b></td>
+        <td>${b.triggerLabDrug} = <b>${b.triggerLabResult}</b></td>
+        <td>${(b.clinicalRules || []).map(c => `<span class="asa-res-pill ${c.susceptibility}">${c.susceptibility}</span> ${c.drug}${c.highDose ? '<span class="asa-tag hd">HD</span>' : ''}`).join(" · ")}</td>
+      </tr>
+    `).join("")}</tbody>
+  `;
+}
+
+function loadMasterJsonToEditor(type) {
+  const data = type === "asa" ? CSMUH_ASA_MAP : CSMUH_BACT_MAP;
+  document.getElementById("masterJsonEditor").value = JSON.stringify(data, null, 2);
+  document.getElementById("masterImportStatus").textContent = type === "asa"
+    ? "已載入 ASA 抗菌譜分階表 JSON（編輯或貼上院內匯出檔後按「套用」）。"
+    : "已載入臨床菌株通則表 JSON（編輯或貼上院內匯出檔後按「套用」）。";
+}
+
+function applyCustomMasterJson() {
+  const raw = document.getElementById("masterJsonEditor").value.trim();
+  const statusEl = document.getElementById("masterImportStatus");
+  if (!raw) { statusEl.textContent = "請先貼上 JSON 陣列。"; return; }
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) throw new Error("必須為非空 JSON 陣列");
+    if (parsed[0].drug && parsed[0].grade !== undefined) {
+      CSMUH_ASA_MAP = parsed;
+      CSMUH_MASTER_IS_CUSTOM = true;
+      statusEl.innerHTML = `<span style="color:var(--green); font-weight:700;">✅ 已成功套用自訂 ASA 藥品分階表（共 ${parsed.length} 筆），畫面已即時重算！</span>`;
+    } else if (parsed[0].bacteriaSpp && parsed[0].clinicalRules) {
+      CSMUH_BACT_MAP = parsed;
+      CSMUH_MASTER_IS_CUSTOM = true;
+      statusEl.innerHTML = `<span style="color:var(--green); font-weight:700;">✅ 已成功套用自訂菌株敏感性通則表（共 ${parsed.length} 條），畫面已即時重算！</span>`;
+    } else {
+      throw new Error("格式不符：ASA 表需含 drug/grade，菌株通則表需含 bacteriaSpp/clinicalRules");
+    }
+    renderMasterTablesPanel();
+    render();
+  } catch (err) {
+    statusEl.innerHTML = `<span style="color:var(--red); font-weight:700;">❌ JSON 解析失敗：${err.message}</span>`;
+  }
+}
+
+function resetMasterTablesToDefault() {
+  CSMUH_ASA_MAP = JSON.parse(document.getElementById("csmuh-asa-drug-map").textContent);
+  CSMUH_BACT_MAP = JSON.parse(document.getElementById("csmuh-bacteria-antibiotics-map").textContent);
+  CSMUH_MASTER_IS_CUSTOM = false;
+  document.getElementById("masterImportStatus").textContent = "已還原內建預設主檔表。";
+  renderMasterTablesPanel();
+  render();
 }
 
 function copyHisSpec() {
@@ -5537,6 +6792,7 @@ function applyHisMockProfile(profile) {
 
   if (profile === "clean_cap") {
     state.pt = { age: 68, sex: "M", weight: 65, cr: 0.79, sofa: 3, apache: 12, cci: 4 };
+    state.hisActiveCourse = null; state.orderMode = "new";
     setHisDialysisDetection("none");
   } else if (profile === "icu_shock_crrt") {
     state.pt = { age: 72, sex: "M", weight: 65, cr: 3.1, sofa: 9, apache: 24, cci: 6 };
@@ -5550,7 +6806,73 @@ function applyHisMockProfile(profile) {
     state.safety.blAllergy = "severe";
     state.safety.liverAbn = true;
     state.risks.add("r2"); state.risks.add("r5");
+    state.hisActiveCourse = null; state.orderMode = "new";
     setHisDialysisDetection("hd");
+  } else if (profile === "renew_cap_iv_to_po") {
+    state.pt = { age: 62, sex: "M", weight: 68, cr: 0.9, sofa: 1, apache: 8, cci: 2 };
+    setHisDialysisDetection("none");
+    setSimActiveCourse("amoclav_d3");
+  } else if (profile === "renew_icu_day8_warn") {
+    state.pt = { age: 74, sex: "M", weight: 62, cr: 2.4, sofa: 4, apache: 14, cci: 5 };
+    setHisDialysisDetection("none");
+    setSimActiveCourse("piptaz_vanco_d8");
+  } else if (profile === "csmuh_deesc_psa_trim") {
+    state.pt = { age: 69, sex: "M", weight: 64, cr: 1.0, sofa: 3, apache: 11, cci: 4 };
+    state.risks.add("r1"); state.risks.add("r2");
+    setHisDialysisDetection("none");
+    state.hisActiveCourse = {
+      startDate: "2026-12-28", purpose: "therapeutic", pathogen: "bacteria",
+      bacSite: "pneumonia", secondarySite: "", funSite: "candidemia",
+      drugs: [
+        { name: "Meropenem", route: "IV", day: 3 },
+        { name: "Vancomycin", route: "IV", day: 3 }
+      ]
+    };
+    state.orderMode = "renew";
+    syncIndicationFromActiveCourse();
+    state.strategy = "targeted";
+    state.selectedCultures = new Set(["c_sputum_psa_wt"]);
+    state.cart = [];
+    state.deescalateDisagreeLog = [];
+    syncStrategyUI();
+    state.page = 2;
+    closeModal("itSimModal");
+  } else if (profile === "csmuh_deesc_ecoli_wt") {
+    state.pt = { age: 58, sex: "F", weight: 56, cr: 0.85, sofa: 2, apache: 9, cci: 2 };
+    state.risks.add("r2");
+    setHisDialysisDetection("none");
+    state.hisActiveCourse = {
+      startDate: "2026-12-28", purpose: "therapeutic", pathogen: "bacteria",
+      bacSite: "cuti_apn", secondarySite: "", funSite: "candidemia",
+      drugs: [{ name: "Pip-Taz", route: "IV", day: 3 }]
+    };
+    state.orderMode = "renew";
+    syncIndicationFromActiveCourse();
+    state.strategy = "targeted";
+    state.selectedCultures = new Set(["c_blood_ecoli_wt"]);
+    state.cart = [];
+    state.deescalateDisagreeLog = [];
+    syncStrategyUI();
+    state.page = 2;
+    closeModal("itSimModal");
+  } else if (profile === "csmuh_esc_esbl_r") {
+    state.pt = { age: 71, sex: "F", weight: 55, cr: 1.1, sofa: 4, apache: 13, cci: 4 };
+    state.risks.add("r1"); state.risks.add("r2");
+    setHisDialysisDetection("none");
+    state.hisActiveCourse = {
+      startDate: "2026-12-29", purpose: "therapeutic", pathogen: "bacteria",
+      bacSite: "cuti_apn", secondarySite: "", funSite: "candidemia",
+      drugs: [{ name: "Ceftriaxone", route: "IV", day: 2 }]
+    };
+    state.orderMode = "renew";
+    syncIndicationFromActiveCourse();
+    state.strategy = "targeted";
+    state.selectedCultures = new Set(["c_blood_esbl"]);
+    state.cart = [];
+    state.deescalateDisagreeLog = [];
+    syncStrategyUI();
+    state.page = 2;
+    closeModal("itSimModal");
   }
 
   // Sync numeric inputs in Page 1
@@ -5630,6 +6952,20 @@ function renderItSimModal() {
   syncSimToggle("simRowLiver", "simBtnLiver", s.liverAbn, "異常 Bil 4.2（主畫面顯示）", "正常（隱藏）");
   syncSimToggle("simRowCoag", "simBtnCoag", s.coagAbn, "INR 2.35（主畫面顯示）", "正常（隱藏）");
   syncSimToggle("simRowNephro", "simBtnNephro", s.nephroRisk, "有併用（主畫面顯示）", "無（隱藏）");
+
+  // 4. Active course simulator buttons
+  const ac = state.hisActiveCourse;
+  const isNone = !ac;
+  const firstD = ac && ac.drugs[0] ? ac.drugs[0] : null;
+  const isTwo = ac && ac.drugs.length > 1;
+  document.getElementById("simCourseNone").className = "pill-btn" + (isNone ? " active" : "");
+  document.getElementById("simCourseAmoclav").className = "pill-btn" + (!isNone && !isTwo && firstD.name === "Amo-Clav" ? " active" : "");
+  document.getElementById("simCourseCeft").className = "pill-btn" + (!isNone && !isTwo && firstD.name === "Ceftriaxone" && firstD.day < 7 ? " active" : "");
+  document.getElementById("simCourseCeftD7").className = "pill-btn" + (!isNone && !isTwo && firstD.name === "Ceftriaxone" && firstD.day >= 7 ? " active" : "");
+  document.getElementById("simCoursePiptazVanco").className = "pill-btn" + (!isNone && isTwo ? " active" : "");
+  document.getElementById("simCourseStatusText").textContent = isNone
+    ? "目前狀態：無進行中抗生素（主畫面左側隱藏進行中療程區塊，預設新開模式）。"
+    : "目前模擬進行中療程：" + ac.drugs.map(d => `${d.name} (${d.route}, Day ${d.day})`).join(" ＋ ") + "｜已自動切換為「續開同療程」模式。";
 }
 
 function toggleSafety(key) {
@@ -5642,6 +6978,236 @@ function setBlAllergy(val) {
   state.safety.blAllergy = val;
   render();
   if (document.getElementById('itSimModal').classList.contains('open')) renderItSimModal();
+}
+
+// ================= NEW vs. RENEWAL MODE & ACTIVE COURSE HANDLERS =================
+function getTypicalDurationCap() {
+  if (state.purpose === "prophylactic") return 2;
+  const sites = activeSitesList();
+  const caps = sites.map(s => SITE_TYPICAL_DAYS[s] || 7);
+  return Math.max(...caps);
+}
+
+function seedDefaultActiveCourseFromCurrentIndication() {
+  const { rec } = getRecommendations();
+  const firstDrug = rec[0] || "Ceftriaxone";
+  const fm = FORMULARY[firstDrug];
+  const defaultRoute = (fm && fm.routeType === "po") ? "PO" : "IV";
+  state.hisActiveCourse = {
+    startDate: "2026-12-29",
+    purpose: state.purpose,
+    pathogen: state.pathogen,
+    bacSite: state.bacSite,
+    secondarySite: state.secondarySite,
+    funSite: state.funSite,
+    drugs: [{ name: firstDrug, route: defaultRoute, day: 3 }]
+  };
+}
+
+function setOrderMode(mode) {
+  state.orderMode = mode;
+  if (mode === "renew") {
+    if (!state.hisActiveCourse || !state.hisActiveCourse.drugs || state.hisActiveCourse.drugs.length === 0) {
+      seedDefaultActiveCourseFromCurrentIndication();
+    } else {
+      syncIndicationFromActiveCourse();
+    }
+  }
+  render();
+}
+
+function syncIndicationFromActiveCourse() {
+  const ac = state.hisActiveCourse;
+  if (!ac) return;
+  state.purpose = ac.purpose || "therapeutic";
+  state.pathogen = ac.pathogen || "bacteria";
+  if (ac.bacSite) {
+    state.bacSite = ac.bacSite;
+    const meta = findSiteMeta("bacteria", ac.bacSite);
+    if (meta) state.openBacCat = meta.cat.id;
+  }
+  state.secondarySite = ac.secondarySite || "";
+  if (ac.funSite) {
+    state.funSite = ac.funSite;
+    const meta = findSiteMeta("fungal", ac.funSite);
+    if (meta) state.openFunCat = meta.cat.id;
+  }
+  document.getElementById("purposeTher").classList.toggle("active", state.purpose === "therapeutic");
+  document.getElementById("purposeProph").classList.toggle("active", state.purpose === "prophylactic");
+  document.getElementById("therapeuticPanel").style.display = state.purpose === "therapeutic" ? "block" : "none";
+  document.getElementById("prophylacticPanel").style.display = state.purpose === "prophylactic" ? "block" : "none";
+  document.getElementById("pathBac").classList.toggle("active", state.pathogen === "bacteria");
+  document.getElementById("pathFun").classList.toggle("active", state.pathogen === "fungal");
+  document.getElementById("severityBlock").style.display = state.pathogen === "bacteria" ? "block" : "none";
+  document.getElementById("secondarySiteWrap").style.display = state.pathogen === "bacteria" ? "block" : "none";
+  syncStrategyUI();
+}
+
+function updateActiveCourseDrug(idx, field, val) {
+  if (!state.hisActiveCourse || !state.hisActiveCourse.drugs[idx]) return;
+  if (field === "day") {
+    state.hisActiveCourse.drugs[idx].day = Math.max(1, Math.min(60, Number(val) || 1));
+  } else if (field === "route") {
+    state.hisActiveCourse.drugs[idx].route = val;
+  } else if (field === "name") {
+    state.hisActiveCourse.drugs[idx].name = val;
+    const fm = FORMULARY[val];
+    if (fm && fm.routeType === "po") state.hisActiveCourse.drugs[idx].route = "PO";
+    else if (fm && fm.routeType === "iv") state.hisActiveCourse.drugs[idx].route = "IV";
+  }
+  render();
+}
+
+function addSecondActiveCourseDrug() {
+  if (!state.hisActiveCourse) return;
+  if (state.hisActiveCourse.drugs.length >= 2) return;
+  const existing = state.hisActiveCourse.drugs[0].name;
+  const second = existing === "Vancomycin" ? "Pip-Taz" : "Vancomycin";
+  state.hisActiveCourse.drugs.push({ name: second, route: "IV", day: state.hisActiveCourse.drugs[0].day });
+  render();
+}
+
+function removeActiveCourseDrug(idx) {
+  if (!state.hisActiveCourse || state.hisActiveCourse.drugs.length <= 1) return;
+  state.hisActiveCourse.drugs.splice(idx, 1);
+  render();
+}
+
+function setSimActiveCourse(preset) {
+  if (preset === "none") {
+    state.hisActiveCourse = null;
+    state.orderMode = "new";
+  } else if (preset === "amoclav_d3") {
+    state.hisActiveCourse = {
+      startDate: "2026-12-29", purpose: "therapeutic", pathogen: "bacteria",
+      bacSite: "pneumonia", secondarySite: "", funSite: "candidemia",
+      drugs: [{ name: "Amo-Clav", route: "IV", day: 3 }]
+    };
+    state.orderMode = "renew";
+    syncIndicationFromActiveCourse();
+  } else if (preset === "ceft_d2") {
+    state.hisActiveCourse = {
+      startDate: "2026-12-30", purpose: "therapeutic", pathogen: "bacteria",
+      bacSite: "pneumonia", secondarySite: "", funSite: "candidemia",
+      drugs: [{ name: "Ceftriaxone", route: "IV", day: 2 }]
+    };
+    state.orderMode = "renew";
+    syncIndicationFromActiveCourse();
+  } else if (preset === "ceft_d7") {
+    state.hisActiveCourse = {
+      startDate: "2026-12-25", purpose: "therapeutic", pathogen: "bacteria",
+      bacSite: "pneumonia", secondarySite: "", funSite: "candidemia",
+      drugs: [{ name: "Ceftriaxone", route: "IV", day: 7 }]
+    };
+    state.orderMode = "renew";
+    syncIndicationFromActiveCourse();
+  } else if (preset === "piptaz_vanco_d8") {
+    state.risks.add("r1"); state.risks.add("r2");
+    state.hisActiveCourse = {
+      startDate: "2026-12-24", purpose: "therapeutic", pathogen: "bacteria",
+      bacSite: "pneumonia", secondarySite: "", funSite: "candidemia",
+      drugs: [
+        { name: "Pip-Taz", route: "IV", day: 8 },
+        { name: "Vancomycin", route: "IV", day: 8 }
+      ]
+    };
+    state.orderMode = "renew";
+    syncIndicationFromActiveCourse();
+  }
+  render();
+  if (document.getElementById("itSimModal").classList.contains("open")) renderItSimModal();
+}
+
+function requestRenewOrDisagree(name, chosenRoute, day, renewalTag, requireDisagree) {
+  if (requireDisagree) {
+    state.pendingDisagree = { name, chosenRoute, day, renewalTag };
+    document.getElementById("disagreeDrugName").textContent = name;
+    document.querySelectorAll('input[name="csmuhDisagreeCode"]').forEach(r => r.checked = false);
+    document.getElementById("disagreeComment").value = "";
+    openModal("deescalateDisagreeModal");
+    return;
+  }
+  quickRenewDrug(name, chosenRoute, day, renewalTag);
+}
+
+function confirmDisagreeDeescalate() {
+  const checked = document.querySelector('input[name="csmuhDisagreeCode"]:checked');
+  if (!checked) { alert("請先勾選一項院內標準不同意降階理由代碼。"); return; }
+  const code = checked.value;
+  const comment = document.getElementById("disagreeComment").value.trim();
+  if (code === "9" && !comment) { alert("選擇「9. 其他」時請填寫具體臨床理由。"); return; }
+  const p = state.pendingDisagree;
+  const label = CSMUH_DISAGREE_REASONS[code] + (comment ? `：${comment}` : "");
+  state.deescalateDisagreeLog = state.deescalateDisagreeLog.filter(x => x.drug !== p.name);
+  state.deescalateDisagreeLog.push({ drug: p.name, code, comment, label });
+  closeModal("deescalateDisagreeModal");
+  quickRenewDrug(p.name, p.chosenRoute, p.day, `📋 維持原藥不降階 [代碼 ${code}] ${p.renewalTag}`);
+  state.pendingDisagree = null;
+}
+
+function quickSwitchToSuggestedDrug(drugName) {
+  if (state.hisActiveCourse && state.hisActiveCourse.drugs) {
+    const activeSet = new Set(state.hisActiveCourse.drugs.map(d => d.name));
+    state.cart = state.cart.filter(c => !activeSet.has(c.name));
+  }
+  const { consultPool, notRec } = getRecommendations();
+  const isConsult = consultPool.includes(drugName) || (DRUGS[drugName] && DRUGS[drugName].consultRequired);
+  const nr = notRec.find(x => x.name === drugName);
+  const cat = nr ? "notRec" : (isConsult ? "consult" : "rec");
+  handleDrugClick(drugName, cat, nr ? nr.reason : "");
+}
+
+function quickRenewDrug(name, chosenRoute, day, renewalTag) {
+  const val = checkCultureValidation();
+  if (val.status === "mismatch") { openMismatchModal(); return; }
+
+  const existingIdx = state.cart.findIndex(c => c.name === name);
+  if (existingIdx >= 0) {
+    if (state.cart[existingIdx].routeChoice === chosenRoute) {
+      state.cart.splice(existingIdx, 1);
+      renderDrugs(); renderCart(); return;
+    } else {
+      state.cart[existingIdx].routeChoice = chosenRoute;
+      state.cart[existingIdx].renewalTag = renewalTag;
+      renderDrugs(); renderCart(); return;
+    }
+  }
+
+  const { notRec } = getRecommendations();
+  const nrItem = notRec.find(x => x.name === name);
+  const category = nrItem ? "notRec" : ((DRUGS[name] && DRUGS[name].consultRequired) ? "consult" : "rec");
+  const reason = nrItem ? nrItem.reason : "";
+
+  const sc = checkSameClassConflict(name);
+  if (sc) {
+    state.pendingAction = { name, category, reason, specialComboNote: "", conflict: sc, routeChoice: chosenRoute, renewalTag };
+    openSameClassModal(sc);
+    return;
+  }
+  const an = checkDoubleAnaerobeConflict(name);
+  if (an) {
+    state.pendingAction = { name, category, reason, specialComboNote: "", anaerobeConflict: an, routeChoice: chosenRoute, renewalTag };
+    openAnaerobeModal(an);
+    return;
+  }
+
+  if (category === "notRec" || category === "consult") {
+    state.pendingAction = { name, category, reason, routeChoice: chosenRoute, renewalTag };
+    proceedAddDrug(name, category, reason, "");
+    return;
+  }
+
+  state.cart.push({
+    name,
+    override: false,
+    overrideReason: "",
+    consultRequired: false,
+    consultNote: "",
+    specialComboNote: "",
+    routeChoice: chosenRoute,
+    renewalTag
+  });
+  renderDrugs(); renderCart();
 }
 
 function setPurpose(purpose) {
@@ -5891,6 +7457,7 @@ function hideRecommendations() { goToPage1(); }
 
 function resetForm() {
   state.page = 1;
+  state.orderMode = "new";
   state.purpose = "therapeutic";
   state.pathogen = "bacteria";
   state.strategy = "empirical";
@@ -5902,6 +7469,7 @@ function resetForm() {
   state.nhiManual = null;
   state.selectedCultures.clear();
   state.cart = [];
+  state.deescalateDisagreeLog = [];
   document.getElementById("aspirationCheck").checked = false;
   autoEvaluateSeverity();
   setPurpose("therapeutic");
@@ -6082,7 +7650,9 @@ function proceedAddDrug(name, category, reason, specialComboNote) {
     return;
   }
 
-  state.cart.push({ name, override: false, overrideReason: "", consultRequired: false, consultNote: "", specialComboNote: specialComboNote || "" });
+  const pa = (state.pendingAction && state.pendingAction.name === name) ? state.pendingAction : {};
+  state.cart.push({ name, override: false, overrideReason: "", consultRequired: false, consultNote: "", specialComboNote: specialComboNote || "", routeChoice: pa.routeChoice || "", renewalTag: pa.renewalTag || "" });
+  state.pendingAction = null;
   renderDrugs(); renderCart();
 }
 
@@ -6208,20 +7778,26 @@ function openSummaryModal() {
     const recList = getRecommendations().rec;
     const pIdx = recList.indexOf(c.name);
     const pLabel = pIdx >= 0 ? getPriorityInfo(pIdx).shortLabel : "🟢 可使用";
-    return `  ${idx + 1}. ${dispName} — 建議劑量：${dose} [${pLabel}，藥局直接調劑]${comboTag}`;
+    const renTag = c.renewalTag ? ` ｜ ${c.renewalTag}` : "";
+    return `  ${idx + 1}. ${dispName} — 建議劑量：${dose} [${pLabel}${renTag}，藥局直接調劑]${comboTag}`;
   }).join("\n");
 
   updateInboxBadge();
 
-  const out = `【適應症導向抗生素處方紀錄 (IBP v9)】
+  const disagreeBlock = state.deescalateDisagreeLog.length
+    ? `\n不降階／維持原藥理由紀錄：\n` + state.deescalateDisagreeLog.map(x => `  • ${x.drug}（理由代碼 ${x.code}）：${x.label}`).join("\n")
+    : "";
+
+  const out = `【適應症導向抗生素處方紀錄 (IBP v11 · CSMUH ASA Engine)】
 病人參數：${state.pt.age}歲 ${state.pt.sex} · ${state.pt.weight} kg｜SOFA ${state.pt.sofa} · APACHE II ${state.pt.apache} · CCI ${state.pt.cci}
 升壓/強心劑：${vasoLine}
 腎功能/透析：${renalText}
+開立模式：${state.orderMode === 'renew' ? '🔄 續開同療程' : '🆕 新開療程'}
 感染適應症：${indSummary}
 健保管制性適應症：${nhiSummary}
 ----------------------------------------
 已選處方藥品（共 ${state.cart.length} 項）：
-${drugLines}
+${drugLines}${disagreeBlock}
 ----------------------------------------
 處置狀態：${newConsultCount > 0 ? `已發送 ${newConsultCount} 筆正式感染科照會（待感染科確認同意後，藥局即啟動備藥並通知傳送）。` : (hasOverride ? "含不建議用藥覆寫，已觸發感染科審查。" : "全數綠色通關，藥局直接備藥調劑。")}`;
 
@@ -6546,6 +8122,71 @@ function renderPatientDashboard() {
     `;
   }).join("");
 
+  // 1F. HIS Active Antibiotic Course (Conditional: ONLY RENDER WHEN PRESENT)
+  const acSec = document.getElementById("hisActiveCourseSection");
+  const acBody = document.getElementById("hisActiveCourseCardBody");
+  if (!state.hisActiveCourse || !state.hisActiveCourse.drugs || state.hisActiveCourse.drugs.length === 0) {
+    acSec.style.display = "none";
+    acBody.innerHTML = "";
+  } else {
+    const ac = state.hisActiveCourse;
+    acSec.style.display = "block";
+    acBody.innerHTML = `
+      <div class="active-course-strip">
+        <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:5px;">
+          ${ac.drugs.map(d => `<span class="active-drug-pill">💊 ${d.name} (${d.route}) · Day ${d.day}</span>`).join("")}
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:11px; color:#1e3a8a;">
+          <span>起始日：${ac.startDate} ｜ 原部位：<b>${getSiteNameById(ac.pathogen === "fungal" ? ac.funSite : ac.bacSite)}</b></span>
+          ${state.orderMode !== "renew" ? `<button class="subtle-link-btn" onclick="setOrderMode('renew')">帶入續開模式 →</button>` : `<span style="color:var(--green); font-weight:800;">✓ 已帶入續開模式</span>`}
+        </div>
+      </div>
+    `;
+  }
+
+  // Card 2 Step 0: Order Mode UI (New vs. Renew)
+  const isRenew = state.orderMode === "renew";
+  document.getElementById("modeNewBtn").className = "seg-btn" + (!isRenew ? " active" : "");
+  document.getElementById("modeRenewBtn").className = "seg-btn" + (isRenew ? " active" : "");
+  document.getElementById("orderModeHint").textContent = isRenew ? "🔄 續開模式（原藥置頂狀態卡啟用）" : "🆕 新開療程";
+
+  const renewBox = document.getElementById("renewModeBox");
+  if (!isRenew) {
+    renewBox.style.display = "none";
+    renewBox.innerHTML = "";
+  } else {
+    renewBox.style.display = "block";
+    const ac = state.hisActiveCourse;
+    const drugNames = Object.keys(DRUGS).filter(n => FORMULARY[n] && FORMULARY[n].status !== "not_imported");
+    renewBox.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px;">
+        <span style="font-weight:800; color:var(--primary);">目前進行中處方（HIS 帶入，可於此快速調整模擬續開）：</span>
+        ${ac.drugs.length < 2 ? `<button class="subtle-link-btn" onclick="addSecondActiveCourseDrug()">+ 模擬併藥</button>` : ""}
+      </div>
+      ${ac.drugs.map((d, idx) => `
+        <div class="renew-drug-row">
+          <div style="display:flex; align-items:center; gap:5px; flex:1; min-width:170px;">
+            <select class="mini-select" style="width:auto; flex:1; font-size:12px;" onchange="updateActiveCourseDrug(${idx}, 'name', this.value)">
+              ${drugNames.map(n => `<option value="${n}" ${n === d.name ? "selected" : ""}>${n}</option>`).join("")}
+            </select>
+          </div>
+          <div style="display:flex; align-items:center; gap:5px;">
+            <select class="mini-select" style="width:62px; font-size:11.5px;" onchange="updateActiveCourseDrug(${idx}, 'route', this.value)">
+              <option value="IV" ${d.route === "IV" ? "selected" : ""}>IV</option>
+              <option value="PO" ${d.route === "PO" ? "selected" : ""}>PO</option>
+            </select>
+            <span style="font-size:11px; color:var(--text-light);">Day</span>
+            <input type="number" class="mini-input" value="${d.day}" min="1" max="60" style="width:48px; text-align:right; font-size:12px;" oninput="updateActiveCourseDrug(${idx}, 'day', this.value)">
+            ${ac.drugs.length > 1 ? `<button class="subtle-link-btn" style="color:var(--red);" onclick="removeActiveCourseDrug(${idx})">✕</button>` : ""}
+          </div>
+        </div>
+      `).join("")}
+      <div style="margin-top:5px; font-size:11px; color:var(--text-light);">
+        建議療程檢視上限：<b>${getTypicalDurationCap()} 天</b>（進入下一頁將自動於最上方置頂顯示原藥狀態燈與 IV-to-PO 提示）
+      </div>
+    `;
+  }
+
   // Severity UI in Card 2
   document.getElementById("sevMild").className = "seg-btn" + (state.severity === "mild" ? " active" : "");
   document.getElementById("sevSevere").className = "seg-btn" + (state.severity === "severe" ? " active-red" : "");
@@ -6711,7 +8352,7 @@ function renderStepperAndPages() {
     w2.disabled = false;
   }
 
-  document.getElementById("p1BarTitle").textContent = "目前適應症：" + buildIndicationSummaryText();
+  document.getElementById("p1BarTitle").textContent = (state.orderMode === "renew" ? "🔄 續開同療程｜" : "🆕 新開療程｜") + buildIndicationSummaryText();
   document.getElementById("p1BarSub").textContent = getRenalSummaryText() + " ｜ 健保適應症：" + getNHISummaryText();
   const nextBtn = document.getElementById("p1NextBtn");
   nextBtn.disabled = !canNext;
@@ -6801,7 +8442,7 @@ function renderGatePanel() {
 
 function renderBanner() {
   const el = document.getElementById("contextBanner");
-  const badges = [];
+  const badges = [state.orderMode === "renew" ? "🔄 續開同療程" : "🆕 新開療程"];
   if (state.purpose === "prophylactic") {
     badges.push("預防性", { pre: "術前", intra: "術中", post: "術後 ≤48hr" }[state.prophTiming]);
   } else {
@@ -6824,7 +8465,7 @@ function renderBanner() {
   `;
 }
 
-function buildDrugCard(name, category, notRecReason, rankNote, prioInfo) {
+function buildDrugCard(name, category, notRecReason, rankNote, prioInfo, hookResult) {
   const d = DRUGS[name] || { cls: "Antibiotic", pearl: "", dose: { normal: "標準劑量", ckd: "依腎功能調整", hd: "依 HD 調整", cvvhd: "依 CRRT 調整", capd: "依 CAPD 調整" } };
   const isSelected = state.cart.some(c => c.name === name);
   const isConsult = category === "consult";
@@ -6849,6 +8490,9 @@ function buildDrugCard(name, category, notRecReason, rankNote, prioInfo) {
     if (category === "notRec") classes += " notrec";
     if (isConsult) classes += " consult-card";
     if (sc) classes += sc.exception ? " same-class-special" : " same-class-blocked";
+    if (hookResult && hookResult.suggestedMeta && hookResult.suggestedMeta[name] && category !== "notRec") {
+      classes += " csmuh-suggested" + (hookResult.suggestedMeta[name].actionType === "escalate" ? " csmuh-escalate" : "");
+    }
   }
 
   // Build Route & Hospital Code Badges
@@ -6877,7 +8521,20 @@ function buildDrugCard(name, category, notRecReason, rankNote, prioInfo) {
     codePillsHtml = allItems.map(x => `<span class="code-pill">${x.code}·${x.route}</span>`).join("");
     specLines = allItems.map(x => `<b>${x.code}</b> (${x.route}): ${x.spec}`);
   }
-  const routeRowHtml = `<div class="route-row">${routeBadgeHtml}${codePillsHtml}</div>` +
+  const asaMeta = state.pathogen === "bacteria" ? getAsaMeta(name) : null;
+  const gradePillHtml = asaMeta ? `<span class="grade-asc-pill" title="CSMUH 抗生素分階與抗菌譜分數">第${asaMeta.grade}階·ASC ${asaMeta.ascScore}</span>` : "";
+  const sm = (hookResult && hookResult.suggestedMeta && category !== "notRec") ? hookResult.suggestedMeta[name] : null;
+  let csmuhBadgeHtml = "";
+  if (sm) {
+    const lbl = sm.actionType === "escalate" ? `⬆️ CSMUH 升階有效 (${sm.result})` : (sm.actionType === "deescalate" ? `⬇️ CSMUH 降階推薦 (${sm.result})` : `🟢 藥敏有效 (${sm.result})`);
+    const extras = [
+      sm.byClinical ? "依菌株通則" : "",
+      sm.highDose ? "須高劑量" : "",
+      sm.refUsed ? `參照 ${sm.refUsed}` : ""
+    ].filter(Boolean).join(" · ");
+    csmuhBadgeHtml = `<div class="csmuh-card-badge ${sm.actionType}">${lbl}${extras ? ` · ${extras}` : ""}</div>`;
+  }
+  const routeRowHtml = `<div class="route-row">${routeBadgeHtml}${gradePillHtml}${codePillsHtml}</div>${csmuhBadgeHtml}` +
     (specLines.length ? `<div class="formulary-spec-line">${specLines.join("<br>")}</div>` : "");
 
   let prioRibbonHtml = "";
@@ -6938,9 +8595,299 @@ function buildDrugCard(name, category, notRecReason, rankNote, prioInfo) {
   `;
 }
 
+function evaluateActiveDrugRenewalStatus(activeDrug, recResult, hookResult) {
+  const { name, route, day } = activeDrug;
+  const fm = FORMULARY[name] || { status: "stocked", routeType: "iv", iv: [], po: [], inh: [] };
+  const capDays = getTypicalDurationCap();
+
+  // If Antigravity's empirical-to-targeted engine returned a specific verdict for this drug, prioritize it!
+  if (hookResult && hookResult.perDrugVerdict && hookResult.perDrugVerdict[name]) {
+    const hv = hookResult.perDrugVerdict[name];
+    const optimalCanIvToPo = (hv.csmuhFlag === "OPTIMAL") && (route === "IV") && (day >= 2) && (fm.routeType === "both") && !IV_TO_PO_EXCLUDED.has(name);
+    return {
+      light: hv.light || "amber",
+      ribbonText: hv.badge || "🔌 升降階引擎評估",
+      message: hv.message || hookResult.rationale || "",
+      canIvToPo: optimalCanIvToPo,
+      allowQuickRenew: hv.light !== "red"
+    };
+  }
+
+  // 1. RED LIGHT: Drug is now in notRec (new allergy, pregnancy, or site PK/PD contraindication)
+  const nrHit = recResult.notRec.find(x => x.name === name);
+  if (nrHit) {
+    return {
+      light: "red",
+      ribbonText: "🔴 警示：不建議直接續開",
+      message: `偵測到禁忌或部位不適（${nrHit.reason}），建議停用原藥並改選下方「🥇 最推薦」品項。`,
+      canIvToPo: false,
+      allowQuickRenew: false
+    };
+  }
+
+  const rn = recResult.rankNotes[name];
+  const hasSafetyDown = rn && rn.dir === "down";
+  const overDuration = day >= capDays;
+  const canIvToPo = (route === "IV") && (day >= 2) && (fm.routeType === "both") && !IV_TO_PO_EXCLUDED.has(name);
+
+  if (hasSafetyDown && overDuration) {
+    return {
+      light: "red",
+      ribbonText: `🔴 安全警訊 ＋ 已滿 Day ${day}`,
+      message: `${rn.text}，且已達建議療程上限（${capDays} 天）；請評估停藥或更換較安全之替代藥物。`,
+      canIvToPo: false,
+      allowQuickRenew: true
+    };
+  }
+  if (hasSafetyDown) {
+    return {
+      light: "amber",
+      ribbonText: "🟡 安全體質／檢驗警示（建議檢視換藥）",
+      message: `目前使用中（Day ${day}），但 HIS 偵測到新安全考量（${rn.text}）；請確認是否需換藥或調整監測。`,
+      canIvToPo,
+      allowQuickRenew: true
+    };
+  }
+  if (overDuration) {
+    return {
+      light: "amber",
+      ribbonText: `🟡 療程天數檢視（Day ${day} / 建議 ≤${capDays} 天）`,
+      message: `原藥已使用滿 ${day} 天，已達「${getSiteNameById(currentPrimarySite())}」一般建議療程上限（${capDays} 天）；若臨床已穩定請優先評估停藥${canIvToPo ? "或轉口服收尾" : ""}。`,
+      canIvToPo,
+      allowQuickRenew: true
+    };
+  }
+  if (canIvToPo) {
+    const poList = fm.po.map(x => `${x.brand} (${x.code})`).join(" / ");
+    return {
+      light: "blue",
+      ribbonText: `🔵 可評估 IV 轉 PO 降階（已用 IV Day ${day}）`,
+      message: `原藥已靜脈使用 ≥48 小時且本院具對等口服劑型（<b>${poList}</b>）；若生命徵象穩定且可進食吸收，建議一鍵轉為口服降階。`,
+      canIvToPo: true,
+      allowQuickRenew: true
+    };
+  }
+
+  return {
+    light: "green",
+    ribbonText: `🟢 療程進行中（Day ${day} · 符合現行情境）`,
+    message: `原藥符合目前適應症與安全檢核，尚未達建議上限（${capDays} 天）；可直接一鍵續開。`,
+    canIvToPo: false,
+    allowQuickRenew: true
+  };
+}
+
+function renderPinnedRenewalSection(recResult, precomputedHook) {
+  const wrap = document.getElementById("pinnedRenewalContainer");
+  const ac = state.hisActiveCourse;
+  const hasActiveCourse = state.orderMode === "renew" && ac && ac.drugs && ac.drugs.length > 0;
+  const hookResult = precomputedHook !== undefined ? precomputedHook : null;
+
+  if (!hasActiveCourse && !hookResult) {
+    wrap.innerHTML = "";
+    return;
+  }
+
+  const renalKey = getEffectiveRenalKey();
+  const cardsHtml = hasActiveCourse ? ac.drugs.map(ad => {
+    const d = DRUGS[ad.name] || { cls: "Antibiotic", brand: "", dose: { normal: "標準劑量" } };
+    const fm = FORMULARY[ad.name] || { iv: [], po: [], inh: [] };
+    const st = evaluateActiveDrugRenewalStatus(ad, recResult, hookResult);
+    const cartItem = state.cart.find(c => c.name === ad.name);
+    const isRenewIvSelected = cartItem && cartItem.routeChoice !== "PO";
+    const isStepPoSelected = cartItem && cartItem.routeChoice === "PO";
+    const doseStr = d.dose[renalKey] || d.dose.normal;
+    const asaMeta = getAsaMeta(ad.name);
+    const hv = hookResult && hookResult.perDrugVerdict && hookResult.perDrugVerdict[ad.name];
+    const requireDisagree = Boolean(hv && hv.csmuhFlag === "IsDownGradeCandidateNow");
+    const isRedundant = Boolean(hv && hv.csmuhFlag === "REDUNDANT");
+
+    const ivCodes = fm.iv.map(x => `${x.code}·${x.route}`).join(" / ");
+    const poCodes = fm.po.map(x => `${x.code}·${x.route}`).join(" / ");
+
+    return `
+      <div class="pinned-card light-${st.light}">
+        <div>
+          <div class="pinned-ribbon light-${st.light}">
+            <span>${st.ribbonText}</span>
+            <span>原途徑 ${ad.route} · Day ${ad.day}</span>
+          </div>
+          <div class="drug-top" style="margin-top:7px;">
+            <div>
+              <div class="drug-name">${ad.name} ${d.brand ? `<span class="drug-brand">(${d.brand})</span>` : ""}</div>
+              <div style="font-size:11px; color:var(--text-light); margin-top:2px; display:flex; flex-wrap:wrap; gap:4px;">
+                ${asaMeta ? `<span class="grade-asc-pill">第${asaMeta.grade}階·ASC ${asaMeta.ascScore}</span>` : ""}
+                ${ivCodes ? `<span class="code-pill">${ivCodes}</span>` : ""}
+                ${poCodes ? `<span class="code-pill" style="background:#fef3c7;border-color:#fcd34d;color:#92400e;">${poCodes}</span>` : ""}
+              </div>
+            </div>
+            <span class="drug-class">目前使用中</span>
+          </div>
+          <div class="pinned-msg" style="margin-top:7px;">${st.message}</div>
+          <div class="drug-dose" style="margin-top:6px;">目前腎功能劑量參考：${doseStr}</div>
+        </div>
+        <div class="pinned-actions">
+          ${st.canIvToPo ? `
+            <button class="btn btn-sm ${isStepPoSelected ? "btn-green" : "btn-primary"}" onclick="quickRenewDrug('${ad.name}', 'PO', ${ad.day}, '🔄 原藥 IV→PO 降階 (Day ${ad.day})')">
+              ${isStepPoSelected ? "✓ 已選：轉口服 (PO)" : "💊 一鍵轉口服降階 (PO)"}
+            </button>
+          ` : ""}
+          ${st.allowQuickRenew ? `
+            <button class="btn btn-sm ${isRenewIvSelected ? "btn-green" : (requireDisagree || isRedundant ? "btn-light" : (st.canIvToPo ? "btn-light" : "btn-primary"))}" onclick="requestRenewOrDisagree('${ad.name}', '${ad.route}', ${ad.day}, '🔄 續開原藥 (${ad.route} Day ${ad.day})', ${requireDisagree})">
+              ${isRenewIvSelected ? `✓ 已加入續開 (${ad.route})` : (requireDisagree ? `📋 維持原藥不降階（填理由）` : `🔄 維持原藥續開 (${ad.route})`)}
+            </button>
+          ` : `
+            <button class="btn btn-sm btn-outline-red" onclick="quickRenewDrug('${ad.name}', '${ad.route}', ${ad.day}, '⚠️ 覆寫續開原藥 (Day ${ad.day})')">
+              ⚠️ 仍欲覆寫續開（需填理由）
+            </button>
+          `}
+        </div>
+      </div>
+    `;
+  }).join("") : "";
+
+  let hookSlotHtml = "";
+  if (hookResult) {
+    const isEsc = hookResult.status === "escalate";
+    const firstBreak = hookResult.asaBreakdown && hookResult.asaBreakdown[0];
+    const quickButtonsHtml = (hookResult.suggestedDrugs && hookResult.suggestedDrugs.length > 0 && (isEsc || hookResult.status === "deescalate"))
+      ? `
+        <div class="csmuh-suggest-row">
+          <span style="font-weight:700; color:var(--text-muted);">${isEsc ? "⚡ 一鍵升階／換藥：" : "⚡ 一鍵降階至窄效首選："}</span>
+          ${hookResult.suggestedDrugs.slice(0, 4).map(dn => {
+            const sm = hookResult.suggestedMeta[dn];
+            return `<button class="csmuh-quick-btn ${isEsc ? "escalate" : ""}" onclick="quickSwitchToSuggestedDrug('${dn}')">
+              ${isEsc ? "⬆️" : "⬇️"} 改開 ${dn}（${sm.grade}階·ASC ${sm.ascScore}${sm.highDose ? "·HD" : ""}）
+            </button>`;
+          }).join("")}
+        </div>
+      ` : "";
+
+    const asaTablesHtml = (hookResult.asaBreakdown || []).map(ab => `
+      <details class="asa-details" ${isEsc || hookResult.status === "deescalate" ? "open" : ""}>
+        <summary>📊 院內 ASA 抗菌譜分階表：<i>${ab.org}</i>（${ab.specimen} ${ab.date}｜由窄效到廣效排序，共 ${ab.rows.length} 藥）</summary>
+        <div class="asa-table-wrap">
+          <table class="asa-table">
+            <thead>
+              <tr>
+                <th>分階 (Grade)</th>
+                <th>ASC Score</th>
+                <th>院內藥名</th>
+                <th>藥敏判定</th>
+                <th>來源／臨床註記（比照貴院 ASA Tooltip）</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${ab.rows.map((r, idx) => {
+                const isNarrowCand = ab.targetIdx >= 0 && idx < ab.targetIdx && (r.result === "S" || r.result === "I") && !r.isNotRecByIbp;
+                const trCls = r.isActiveNow
+                  ? (r.result === "R" ? "asa-active-r" : "asa-active-s")
+                  : (r.isNotRecByIbp ? "asa-banned" : (isNarrowCand ? "asa-cand" : ""));
+                return `
+                  <tr class="${trCls}">
+                    <td><b>${r.grade} 階</b></td>
+                    <td>${r.ascScore}</td>
+                    <td>
+                      <b>${r.drug}</b>
+                      ${r.isActiveNow ? `<span class="asa-tag ${r.result === "R" ? "active-r" : "active-now"}">目前使用中</span>` : ""}
+                      ${isNarrowCand ? `<span class="asa-tag ref">⬇️ 可降階候選 (&lt;x)</span>` : ""}
+                    </td>
+                    <td><span class="asa-res-pill ${r.result}">${r.result}</span></td>
+                    <td>
+                      ${r.byClinical ? `<span class="asa-tag clinical">依菌株抗生素通則</span>` : (r.refUsed ? `<span class="asa-tag ref">藥敏參照 ${r.refUsed}</span>` : "微檢報告直判")}
+                      ${r.highDose ? `<span class="asa-tag hd">HighDose 須高劑量</span>` : ""}
+                      ${r.isNotRecByIbp ? `<span style="color:var(--red); font-size:10.5px;">（IBP 安全/部位防呆已排除）</span>` : ""}
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    `).join("");
+
+    hookSlotHtml = `
+      <div class="csmuh-engine-box status-${hookResult.status}">
+        <div class="csmuh-engine-head">
+          <span>${hookResult.headline}</span>
+          <span class="ag-hook-tag">${CSMUH_MASTER_IS_CUSTOM ? "CSMUH 自訂匯入主檔" : "CSMUH ASA Engine v11 (預設表可替換)"}</span>
+        </div>
+        <div class="csmuh-engine-body">
+          <div class="csmuh-meta-strip">
+            ${firstBreak ? `<span class="csmuh-meta-pill ${firstBreak.isHai ? "hai" : "cai"}">🏥 採檢日第 ${firstBreak.nthDay} 天（${firstBreak.isHai ? "≥3天・院內感染" : "≤2天・不列入院內感染"}）</span>` : ""}
+            ${hookResult.status === "deescalate" ? `<span class="csmuh-meta-pill ehl">⏱️ 降階有效剩餘時數 EHL ≈ ${hookResult.ehl} 小時</span>` : ""}
+            ${hookResult.downGradeCandidateScore > 0 ? `<span class="csmuh-meta-pill score">📉 downGradeCandidateScore = ${hookResult.downGradeCandidateScore}</span>` : ""}
+            ${hookResult.guards.keepAnaerobeGuard ? `<span class="csmuh-meta-pill">🛡️ IBP 厭氧覆蓋保護啟用</span>` : ""}
+            ${hookResult.guards.keepAntiPsaGuard ? `<span class="csmuh-meta-pill">🛡️ Anti-PsA 保護啟用</span>` : ""}
+          </div>
+          <div>${hookResult.rationale}</div>
+          ${quickButtonsHtml}
+          ${asaTablesHtml}
+        </div>
+      </div>
+    `;
+  } else {
+    hookSlotHtml = `
+      <div class="ag-hook-slot">
+        <div>
+          <strong>🔌 CSMUH ASA 自動升降階引擎已就緒</strong>：
+          目前為經驗性續開；若於第一頁切換「針對性」並勾選微生物培養報告，系統將自動套用 <b>Grade / ASC_Score / 藥敏參照藥 / 菌株通則</b> 進行升階 (R/NoAnti) 或降階 (IsDownGradeCandidateNow + EHL) 評估。
+        </div>
+        <button class="subtle-link-btn" onclick="openItModal('sim')">🧪 一鍵測試降階/升階情境</button>
+      </div>
+    `;
+  }
+
+  wrap.innerHTML = `
+    <div class="pinned-renewal-wrap">
+      <div class="pinned-header">
+        <div class="pinned-title">
+          <span>${hasActiveCourse ? "🔄 目前療程使用中（原藥置頂狀態卡 ＋ CSMUH 升降階引擎）" : "🔬 CSMUH ASA 抗菌譜與藥敏導引面板"}</span>
+          ${hasActiveCourse ? `<span class="auto-tag">起始日 ${ac.startDate}</span>` : ""}
+        </div>
+        <span style="font-size:11.5px; color:var(--text-muted);">結合院內 Grade/ASC_Score 演算法與 IBP 部位 PK/PD 安全防呆</span>
+      </div>
+      ${cardsHtml ? `<div class="pinned-grid">${cardsHtml}</div>` : ""}
+      ${hookSlotHtml}
+    </div>
+  `;
+}
+
 function renderDrugs() {
   if (state.page !== 2) return;
-  const { rec, consultPool, notRec, alerts, rankNotes } = getRecommendations();
+  const recResult = getRecommendations();
+  const { rec, consultPool, notRec, alerts, rankNotes } = recResult;
+  const selectedCultureObjs = Array.from(state.selectedCultures).map(cid => CULTURES.find(c => c.id === cid)).filter(Boolean);
+  const hookResult = evaluateEmpiricalToTargetedHook({
+    orderMode: state.orderMode,
+    activeCourse: state.hisActiveCourse,
+    strategy: state.strategy,
+    selectedCultures: selectedCultureObjs,
+    primarySite: currentPrimarySite(),
+    secondarySite: state.secondarySite,
+    severity: state.severity,
+    renalKey: getEffectiveRenalKey(),
+    safety: state.safety,
+    formulary: FORMULARY,
+    recResult
+  });
+
+  if (hookResult && hookResult.suggestedDrugs && hookResult.suggestedDrugs.length > 0) {
+    const notRecNames = new Set(notRec.map(x => x.name));
+    hookResult.suggestedDrugs.slice().reverse().forEach(dn => {
+      if (notRecNames.has(dn)) return;
+      if (DRUGS[dn] && DRUGS[dn].consultRequired) {
+        if (!consultPool.includes(dn)) consultPool.unshift(dn);
+        return;
+      }
+      const idx = rec.indexOf(dn);
+      if (idx >= 0) rec.splice(idx, 1);
+      rec.unshift(dn);
+    });
+  }
+
+  renderPinnedRenewalSection(recResult, hookResult);
   const val = checkCultureValidation();
   const q = document.getElementById("drugSearch").value.trim().toLowerCase();
 
@@ -7011,7 +8958,7 @@ function renderDrugs() {
           <span>${topPrioFiltered.length} 項</span>
         </div>
         ${topPrioFiltered.length > 0
-          ? `<div class="top-priority-grid">${topPrioFiltered.map(x => buildDrugCard(x.name, "rec", "", rankNotes[x.name], x.prio)).join("")}</div>`
+          ? `<div class="top-priority-grid">${topPrioFiltered.map(x => buildDrugCard(x.name, "rec", "", rankNotes[x.name], x.prio, hookResult)).join("")}</div>`
           : `<div style="padding:12px; background:#fff; border:1px dashed var(--border-strong); border-radius:8px; font-size:12.5px; color:var(--text-muted);">搜尋條件下無第 1–2 順位藥物。</div>`
         }
       </div>
@@ -7034,7 +8981,7 @@ function renderDrugs() {
           <span>${usableFiltered.length} 項</span>
         </div>
         ${usableFiltered.length > 0
-          ? `<div class="drug-grid">${usableFiltered.map(x => buildDrugCard(x.name, "rec", "", rankNotes[x.name], x.prio)).join("")}</div>`
+          ? `<div class="drug-grid">${usableFiltered.map(x => buildDrugCard(x.name, "rec", "", rankNotes[x.name], x.prio, hookResult)).join("")}</div>`
           : `<div style="padding:12px; background:#fff; border:1px dashed var(--border-strong); border-radius:8px; font-size:12.5px; color:var(--text-muted);">搜尋條件下無其他可使用藥物。</div>`
         }
       </div>
@@ -7049,7 +8996,7 @@ function renderDrugs() {
           <span>📨 高度管制／特殊抗微生物製劑（點選即發送感染科正式照會 ➔ 同意後藥局備藥）</span>
           <span>${consultFiltered.length} 項</span>
         </div>
-        <div class="drug-grid">${consultFiltered.map(n => buildDrugCard(n, "consult", "", rankNotes[n], null)).join("")}</div>
+        <div class="drug-grid">${consultFiltered.map(n => buildDrugCard(n, "consult", "", rankNotes[n], null, hookResult)).join("")}</div>
       </div>
     `;
   }
@@ -7062,7 +9009,7 @@ function renderDrugs() {
           <span>🔴 不建議使用（PK/PD 不適、過敏/懷孕禁忌或過度廣效 — 選用須填覆寫理由）</span>
           <span>${notRecFiltered.length} 項</span>
         </div>
-        <div class="drug-grid">${notRecFiltered.map(item => buildDrugCard(item.name, "notRec", item.reason, null, null)).join("")}</div>
+        <div class="drug-grid">${notRecFiltered.map(item => buildDrugCard(item.name, "notRec", item.reason, null, null, hookResult)).join("")}</div>
       </div>
     `;
   }
@@ -7082,12 +9029,19 @@ function renderCart() {
     wrap.innerHTML = `<span style="font-size:12.5px; color:#94a3b8;">尚未選擇藥品，請點擊上方藥品卡片...</span>`;
     return;
   }
-  wrap.innerHTML = state.cart.map(c => `
-    <span class="cart-chip ${c.consultRequired ? "consult" : (c.override ? "override" : (c.specialComboNote ? "special-combo" : ""))}">
-      ${c.consultRequired ? "📨 " : (c.override ? "⚠️ " : (c.specialComboNote ? "⚡ " : "🟢 "))}${c.name}
-      <button title="移除" onclick="removeFromCart('${c.name}')">×</button>
-    </span>
-  `).join("");
+  wrap.innerHTML = state.cart.map(c => {
+    const isPoStep = c.routeChoice === "PO" && c.renewalTag && c.renewalTag.includes("IV→PO");
+    const isRenewItem = Boolean(c.renewalTag);
+    const chipCls = c.consultRequired ? "consult" : (c.override ? "override" : (c.specialComboNote ? "special-combo" : (isPoStep ? "po-stepdown-chip" : (isRenewItem ? "renew-chip" : ""))));
+    const icon = c.consultRequired ? "📨 " : (c.override ? "⚠️ " : (c.specialComboNote ? "⚡ " : (isPoStep ? "💊 " : (isRenewItem ? "🔄 " : "🟢 "))));
+    const suffix = isPoStep ? " (轉PO)" : (c.routeChoice ? ` (${c.routeChoice}續開)` : "");
+    return `
+      <span class="cart-chip ${chipCls}">
+        ${icon}${c.name}${suffix}
+        <button title="移除" onclick="removeFromCart('${c.name}')">×</button>
+      </span>
+    `;
+  }).join("");
 }
 
 function render() {
