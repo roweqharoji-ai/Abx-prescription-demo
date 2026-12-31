@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <!--
 ================================================================================
-  HOSPITAL IT & AI CODING ASSISTANT ARCHITECTURE SPECIFICATION (IBP v7)
+  HOSPITAL IT & AI CODING ASSISTANT ARCHITECTURE SPECIFICATION (IBP v9 — CSMUH Complete Formulary)
 ================================================================================
   Target Audience : Hospital IT Department & AI-Assisted Engineering Teams
   Clinical Purpose: Indication-Based Prescribing (IBP) for Antimicrobials in HIS
@@ -35,10 +35,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>適應症導向抗生素處方系統 (IBP) v7 — HIS 整合規格原型</title>
+<title>適應症導向抗生素處方系統 (IBP) v9 — 院內完整處方集 IV/PO 版</title>
 <script type="application/json" id="his-ibp-system-spec">
 {
-  "spec_version": "IBP-HIS-Spec-v7.0",
+  "spec_version": "IBP-HIS-Spec-v9.0-Complete-Formulary",
   "system_name": "適應症導向抗生素處方系統 (Indication-Based Prescribing, IBP)",
   "purpose": "提供醫院資訊室與 AI 開發工具之完整功能原型與規格藍圖。採用『先確認 HIS 自動帶入之病人資料與處方適應症（第一頁）→ 再呈現優先順序排序之抗生素選擇清單（下一頁）』兩頁式流程。",
   "core_ui_principles": {
@@ -198,6 +198,699 @@
       "workflow": "不鎖開立帳號；點選後詢問『是否發送正式照會給感染科醫師詢問是否執行此抗生素？』➔ 感染科醫師端按下『同意執行』➔ 自動通知藥劑科備藥並通知傳送人員送至護理站執行。"
     },
     "nhi_indication_auto_mapping": "自動依嚴重度與背景因子預勾健保管制性適應症（1. 複雜性感染 [預設保底] / 2. 嚴重敗血症 / 3. 困難治療照護處置 / 4. 免疫不全），醫師可核對微調。"
+  },
+  "formulary_integration": {
+    "source_file": "csmuh_formulary_2026.csv + Infectious Diseases Physician Verification",
+    "status_taxonomy": {
+      "stocked": "院內常備品項（含 2026 CSV 收錄品項，以及醫師確認院內現有但 CSV 漏列之 Curam/Anbicyn、Oxacillin、Ceftaroline、Minocycline、Fidaxomicin、Aztreonam-avibactam）",
+      "special_import": "專案進口品項（Amphotericin B deoxycholate / Fungizone，非院內常備，需專案申請）",
+      "not_imported": "院內未進口品項（Imipenem-relebactam / Recarbrio，於 UI 以灰色卡片保留作為國際指引參考，點擊時阻擋入車並提示院內替代新藥）"
+    },
+    "counts": {
+      "total_drugs_in_engine": 63,
+      "stocked": 61,
+      "iv_and_po_dual": 15,
+      "iv_only": 32,
+      "po_only": 13,
+      "inh_shared_vial": 1,
+      "special_import": 1,
+      "not_imported_grey_reference": 1
+    },
+    "vasopressor_codes": {
+      "norepi": "LEVO (4mg/4mL/amp)",
+      "vaso": "PITR (20U/1mL/amp)",
+      "epi": "BOSMI (1mg/1mL/amp)",
+      "dopa": "DOPAV (200mg/5mL/amp)",
+      "dobu": "DOBU (250mg/5mL/amp)"
+    },
+    "drug_code_map": {
+      "Cefazolin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "CEFA1"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Oxacillin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "院內常備(待補碼)"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Ampicillin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "PENTI"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Ampi-Sulb": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "UNAS1"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Amo-Clav": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "AUGCA"
+        ],
+        "po_codes": [
+          "Curam(待補碼)",
+          "Anbicyn(待補碼)"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Cefoxitin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "CEFO"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Flomoxef": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "FLUMI1"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Ceftriaxone": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "CEFT"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Cefotaxime": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "CLAF1"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Ertapenem": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "INVA"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Ceftaroline": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "院內常備(待補碼)"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Pip-Taz": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "TAPI4",
+          "TAZOI",
+          "TAZOIA"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Cefo-Sulb": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "BROS1"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Ceftazidime": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "FORT"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Cefepime": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "MAXII"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Meropenem": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "MEPE2",
+          "MEPEA"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Imipenem/Cilastatin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "CULI"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Moxifloxacin": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "AVELI"
+        ],
+        "po_codes": [
+          "AVEL"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Nemonoxacin": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "TAIGI"
+        ],
+        "po_codes": [
+          "TAIG"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Levofloxacin": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "CRAVI1",
+          "CRAVIA"
+        ],
+        "po_codes": [
+          "CRAV5"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Ciprofloxacin": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "CIPRIA"
+        ],
+        "po_codes": [
+          "CIPRT5"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Doxycycline": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "DORY"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Minocycline": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "院內常備(待補碼)"
+        ],
+        "po_codes": [
+          "院內常備(待補碼)"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Azithromycin": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "ZITH",
+          "ZITHS1"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Fidaxomicin": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "院內常備(待補碼)"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Metronidazole": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "SABS"
+        ],
+        "po_codes": [
+          "FLAG"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "TMP-SMX": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "SEPTI"
+        ],
+        "po_codes": [
+          "BAKT",
+          "SULF1"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Amikacin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "AMIK"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Gentamicin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "GARAI"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Tigecycline": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "TYGA"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Fosfomycin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "UFO"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Polymyxin B": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "BOBI"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Polymyxin E": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "COLI"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Inhaled Polymyxin E": {
+        "status": "stocked",
+        "routeType": "inh",
+        "iv_codes": [],
+        "po_codes": [],
+        "inh_codes": [
+          "COLI"
+        ],
+        "note": ""
+      },
+      "Vancomycin": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "VANC"
+        ],
+        "po_codes": [
+          "VANCOV"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Teicoplanin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "TARG4"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Daptomycin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "CUBI"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Linezolid": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "ZYVOI"
+        ],
+        "po_codes": [
+          "ZYVOT"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Clindamycin": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "CLEOI"
+        ],
+        "po_codes": [
+          "CLEOT"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Ceftazidime-avibactam": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "ZAVI"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Ceftolozane-tazobactam": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "ZERB"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Cefiderocol": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "FETR"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Imipenem-relebactam": {
+        "status": "not_imported",
+        "routeType": "iv",
+        "iv_codes": [],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": "本院目前未進口此藥（灰色顯示僅供國際指引參考；KPC-CRE / DTR-PsA 請改選院內現有之 Zavicefta、Zerbaxa 或 Fetroja）"
+      },
+      "Aztreonam-avibactam": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "院內常備(待補碼)"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Anidulafungin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "ERAX"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Micafungin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "MYCA"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Caspofungin": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "CANC"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Fluconazole": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "DIFLI2A"
+        ],
+        "po_codes": [
+          "DIFLT"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Liposomal Amphotericin B": {
+        "status": "stocked",
+        "routeType": "iv",
+        "iv_codes": [
+          "AMBI"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Amphotericin B deoxycholate": {
+        "status": "special_import",
+        "routeType": "iv",
+        "iv_codes": [
+          "專案進口"
+        ],
+        "po_codes": [],
+        "inh_codes": [],
+        "note": "院內無常備，僅透過專案進口取得 Fungizone（使用須走專案申請流程）"
+      },
+      "Flucytosine": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "FLUS"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Voriconazole": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "VFENI"
+        ],
+        "po_codes": [
+          "VFEN"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Isavuconazole": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "CRESE"
+        ],
+        "po_codes": [
+          "CRESET"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Posaconazole": {
+        "status": "stocked",
+        "routeType": "both",
+        "iv_codes": [
+          "POSAI"
+        ],
+        "po_codes": [
+          "POSAT",
+          "POSA"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Amoxicillin": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "HICO"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Dicloxacillin": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "DICL"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Cephalexin": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "KEFL1"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Cefaclor": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "KEFL2"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Cefixime": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "CEFI"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Clarithromycin": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "KLAR5"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Fusidate Na": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "FUCIT"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Pipemidic Acid": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "DOLC"
+        ],
+        "inh_codes": [],
+        "note": ""
+      },
+      "Itraconazole": {
+        "status": "stocked",
+        "routeType": "po",
+        "iv_codes": [],
+        "po_codes": [
+          "SPOR"
+        ],
+        "inh_codes": [],
+        "note": ""
+      }
+    }
   }
 }
 </script>
@@ -1448,12 +2141,148 @@
     margin-bottom: 10px;
   }
 
+
+  /* ===== v8 FORMULARY IV/PO ROUTE BADGES & FILTER ===== */
+  .route-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .route-fbtn {
+    border: 1.5px solid var(--border-strong);
+    background: #fff;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.14s;
+  }
+  .route-fbtn:hover { border-color: var(--primary); color: var(--primary); }
+  .route-fbtn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .route-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .rt-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 5px;
+    letter-spacing: 0.1px;
+  }
+  .rt-badge.both {
+    background: #ccfbf1;
+    color: #0f766e;
+    border: 1px solid #5eead4;
+  }
+  .rt-badge.iv {
+    background: #dbeafe;
+    color: #1d4ed8;
+    border: 1px solid #93c5fd;
+  }
+  .rt-badge.po {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+  }
+  .rt-badge.inh {
+    background: #e0e7ff;
+    color: #3730a3;
+    border: 1px solid #a5b4fc;
+  }
+  .rt-badge.nonform {
+    background: #f1f5f9;
+    color: #64748b;
+    border: 1px dashed #94a3b8;
+  }
+  .code-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .formulary-spec-line {
+    font-size: 10.5px;
+    color: #475569;
+    background: #f8fafc;
+    border-left: 2.5px solid #cbd5e1;
+    padding: 3px 6px;
+    margin-top: 4px;
+    line-height: 1.35;
+  }
+  .drug-card.non-formulary-card {
+    opacity: 0.88;
+    border-style: dashed;
+  }
+
+
+  /* ===== v9 NOT-IMPORTED GREY CARD & SPECIAL IMPORT BADGE ===== */
+  .drug-card.not-imported-card {
+    background: #f1f5f9 !important;
+    border: 1.5px dashed #94a3b8 !important;
+    color: #64748b !important;
+    opacity: 0.78;
+    box-shadow: none !important;
+  }
+  .drug-card.not-imported-card:hover {
+    border-color: #64748b !important;
+    background: #e2e8f0 !important;
+    transform: none;
+  }
+  .drug-card.not-imported-card .drug-name,
+  .drug-card.not-imported-card .drug-dose,
+  .drug-card.not-imported-card .drug-pearl,
+  .drug-card.not-imported-card .select-ind {
+    color: #64748b !important;
+  }
+  .drug-card.not-imported-card .drug-dose {
+    background: #e2e8f0;
+    border-color: #cbd5e1;
+  }
+  .rt-badge.notimp {
+    background: #e2e8f0;
+    color: #475569;
+    border: 1px solid #94a3b8;
+  }
+  .rt-badge.specimp {
+    background: #ffedd5;
+    color: #9a3412;
+    border: 1px solid #fdba74;
+  }
+  .drug-class.grey-tag {
+    background: #e2e8f0;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+  }
+  .legend-chip.notimp {
+    background: #f1f5f9;
+    color: #64748b;
+    border: 1px dashed #94a3b8;
+  }
+
 </style>
 </head>
 <body>
 
 <div class="demo-banner">
-  <span class="tag">PROTOTYPE v7</span>
+  <span class="tag">PROTOTYPE v9</span>
   <span>適應症導向抗生素處方系統 (IBP) 互動展示原型 — 僅供院內流程討論與評估，非正式醫療醫囑系統</span>
 </div>
 
@@ -1784,6 +2613,7 @@
         <span class="legend-chip usable">🟢 可使用（第 3 順位起）</span>
         <span class="legend-chip consult">📨 需照會感染科</span>
         <span class="legend-chip notrec">🔴 不建議使用</span>
+        <span class="legend-chip notimp">⬜ 未進口（參考）</span>
       </div>
     </div>
 
@@ -1792,9 +2622,13 @@
     <div id="alertsContainer"></div>
 
     <div class="toolbar">
-      <input type="text" class="search-input" id="drugSearch" placeholder="搜尋學名或商品名（例如 Meropenem, Minocycline, Zavicefta）..." oninput="renderDrugs()">
-      <div style="font-size:12px; color:var(--text-muted);">
-        點擊藥品卡片即可加入下方處方車（可多選單品；同類藥物自動防呆）
+      <input type="text" class="search-input" id="drugSearch" placeholder="搜尋藥名、商品名或院內代碼（例如 CEFA1, ZAVI, CRAV5）..." oninput="renderDrugs()">
+      <div class="route-filter-bar" id="routeFilterBar">
+        <button class="route-fbtn active" id="rfAll" onclick="setRouteFilter('all')">全部品項</button>
+        <button class="route-fbtn" id="rfIv" onclick="setRouteFilter('iv')">💉 有針劑 (IV/IVD)</button>
+        <button class="route-fbtn" id="rfPo" onclick="setRouteFilter('po')">💊 有口服 (PO)</button>
+        <button class="route-fbtn" id="rfBoth" onclick="setRouteFilter('both')">🔄 IV+PO 可轉口服</button>
+        <button class="route-fbtn" id="rfFormOnly" onclick="setRouteFilter('formulary')">🏥 僅看院內常備（隱藏未進口/專案）</button>
       </div>
     </div>
 
@@ -2107,9 +2941,10 @@ const DRUGS = {
     dose: { normal: "1.5-3g IV Q6H", ckd: "1.5-3g IV Q12H", hd: "1.5-3g IV Q24H (HD 後)", cvvhd: "3g IV Q8-12H", capd: "1.5-3g IV Q24H" }
   },
   "Amo-Clav": {
+    brand: "IV: AmoClav / PO: Curam, Anbicyn",
     cls: "BL / BLI", blGroup: "pcn",
-    pearl: "最簡單社區首選；涵蓋上/下呼吸道、MSSA 與厭氧菌。",
-    dose: { normal: "1.2g IV Q8H", ckd: "1.2g IV Q12H", hd: "1.2g IV Q24H (HD 後)", cvvhd: "1.2g IV Q8-12H", capd: "1.2g IV Q24H" }
+    pearl: "最簡單社區首選（IV/PO 雙劑型可銜接降階）；涵蓋上/下呼吸道、MSSA 與厭氧菌。⚠️ CrCl <30 勿用 Curam 1000mg，改用 Anbicyn 625/375mg Q12H。",
+    dose: { normal: "IV 1.2g Q8H / PO Curam 1g Q12H 或 Anbicyn 625mg Q8H", ckd: "IV 1.2g Q12H / PO Anbicyn 625mg Q12H (避用 Curam)", hd: "IV 1.2g Q24H (HD 後) / PO Anbicyn 375-625mg Q24H", cvvhd: "IV 1.2g Q8-12H", capd: "IV 1.2g Q24H" }
   },
   "Cefoxitin": {
     cls: "Cephamycin", blGroup: "ceph",
@@ -2241,7 +3076,7 @@ const DRUGS = {
   "Fosfomycin": {
     cls: "Phosphonic acid",
     pearl: "打 CRE 需併 Beta-lactam；亦可用於 VRE cUTI 或單純膀胱炎；⚠️ 注意高鈉負荷與低血鉀。",
-    dose: { normal: "4-6g IV Q6-8H (單純膀胱炎 PO 3g ST)", ckd: "4g IV Q12-24H", hd: "2-4g IV HD 後", cvvhd: "4g IV Q8-12H", capd: "2-4g IV Q24H" }
+    dose: { normal: "4-6g IV Q6-8H（本院僅 IV 針劑 UFO 2g/vial）", ckd: "4g IV Q12-24H", hd: "2-4g IV HD 後", cvvhd: "4g IV Q8-12H", capd: "2-4g IV Q24H" }
   },
   "Polymyxin B": {
     cls: "Polymyxin", nephroRisk: true,
@@ -2302,8 +3137,8 @@ const DRUGS = {
     dose: { normal: "2g IV Q8H (3hr 輸注)", ckd: "1g IV Q8H (3hr 輸注, CrCl 15-29)", hd: "0.75g IV Q12H (3hr 輸注, HD 後)", cvvhd: "1.5-2g Q8-12H (依 effluent 流速)", capd: "0.75g Q12H" }
   },
   "Imipenem-relebactam": {
-    brand: "Recarbrio", blGroup: "carb", seizureRisk: true,
-    cls: "高度管制新藥 · 需照會 ID", consultRequired: true,
+    brand: "Recarbrio (本院未進口)", blGroup: "carb", seizureRisk: true,
+    cls: "未進口 · 國際指引參考", consultRequired: true,
     pearl: "Imipenem-cilastatin-relebactam：主打 KPC-CRE 與 DTR-PsA；⚠️ 癲癇史小心。",
     dose: { normal: "CrCl≥90: 1.25g Q6H；CrCl 60-89: 1g Q6H", ckd: "0.5g IV Q6H (CrCl 15-29)", hd: "0.5g IV Q6H (HD 後)", cvvhd: "依 CRRT 評估調整", capd: "資料不足，需 ID 評估" }
   },
@@ -2339,7 +3174,8 @@ const DRUGS = {
     dose: { normal: "3-5mg/kg IV QD", ckd: "3-5mg/kg QD (監測 K/Mg/Cr)", hd: "3-5mg/kg QD", cvvhd: "3-5mg/kg QD", capd: "3-5mg/kg QD" }
   },
   "Amphotericin B deoxycholate": {
-    cls: "Polyene (傳統 AmB)", nephroRisk: true,
+    brand: "Fungizone (專案進口)",
+    cls: "Polyene (專案進口)", nephroRisk: true,
     pearl: "可用於抗藥性念珠菌 UTI 或侵襲性念珠菌；⚠️ 腎毒性、輸注反應與低血鉀/低血鎂顯著。",
     dose: { normal: "0.3-0.7mg/kg IV QD", ckd: "慎用 (高腎毒性風險)", hd: "依感染科評估", cvvhd: "依感染科評估", capd: "慎用" }
   },
@@ -2363,6 +3199,1219 @@ const DRUGS = {
     cls: "Triazole", pregAvoid: true, qtRisk: true,
     pearl: "涵蓋麴菌與毛黴菌；IV 劑型於 CrCl <50 需留意 SBECD 累積，建議優先使用緩釋錠。",
     dose: { normal: "300mg Q12H×2 → 300mg QD", ckd: "優先改 PO 緩釋錠 300mg QD", hd: "改 PO 緩釋錠 300mg QD", cvvhd: "優先改 PO 300mg QD", capd: "改 PO 300mg QD" }
+  },
+  "Amoxicillin": {
+    brand: "Hiconcil (PO)",
+    cls: "Aminopenicillin (PO)", blGroup: "pcn",
+    pearl: "口服社區一線用藥；適用於細菌性上呼吸道感染、輕度 CAP、感受性腸球菌 UTI 或鉤端螺旋體口服降階。",
+    dose: { normal: "500mg PO Q8H (或 1g Q8H)", ckd: "500mg PO Q12H", hd: "500mg PO Q24H (HD 後)", cvvhd: "500mg PO Q8-12H", capd: "500mg PO Q24H" }
+  },
+  "Dicloxacillin": {
+    brand: "Diclocin (PO)",
+    cls: "Anti-Staph PCN (PO)", blGroup: "pcn",
+    pearl: "口服抗 MSSA 專用 Penicillin（蜂窩性組織炎、傷口或骨關節感染口服降階）；須空腹服用吸收較佳，免依腎功能減量。",
+    dose: { normal: "500mg PO Q6H (空腹)", ckd: "500mg PO Q6H (免調)", hd: "500mg PO Q6H (免調)", cvvhd: "500mg PO Q6H", capd: "500mg PO Q6H" }
+  },
+  "Cephalexin": {
+    brand: "Cephanmycin (PO)",
+    cls: "1st-gen Ceph (PO)", blGroup: "ceph",
+    pearl: "口服一代頭孢首選；常用於蜂窩性組織炎、單純性膀胱炎、上呼吸道感染或 MSSA 口服降階治療。",
+    dose: { normal: "500mg PO Q6H (膀胱炎 500mg Q12H)", ckd: "500mg PO Q12H", hd: "250-500mg PO Q24H (HD 後)", cvvhd: "500mg PO Q8-12H", capd: "250-500mg PO Q24H" }
+  },
+  "Cefaclor": {
+    brand: "Cero (PO)",
+    cls: "2nd-gen Ceph (PO)", blGroup: "ceph",
+    pearl: "口服二代頭孢；適用於輕度社區呼吸道、上呼吸道、單純性膀胱炎或軟組織感染口服降階。",
+    dose: { normal: "250-500mg PO Q8H", ckd: "250-500mg PO Q8-12H", hd: "250mg PO Q8-12H (HD 後補)", cvvhd: "250-500mg PO Q8-12H", capd: "250mg PO Q12H" }
+  },
+  "Cefixime": {
+    brand: "Cexime (PO)",
+    cls: "3rd-gen Ceph (PO)", blGroup: "ceph",
+    pearl: "口服三代頭孢；主打社區 GNB（泌尿道、腸炎、口服降階）；⚠️ 對葡萄球菌及綠膿桿菌無效。",
+    dose: { normal: "200mg PO Q12H (或 400mg QD)", ckd: "200mg PO QD (CrCl 21-59: 260-300mg)", hd: "200mg PO QD", cvvhd: "200mg PO Q12H", capd: "200mg PO QD" }
+  },
+  "Clarithromycin": {
+    brand: "Klaricid (PO)",
+    cls: "Macrolide (PO · Atypical)", qtRisk: true, liverRisk: true,
+    pearl: "口服巨環類；涵蓋 CAP 非典型病原與上呼吸道感染；⚠️ CYP3A4 強抑制劑（藥物交互作用多）且具 QT 延長風險。",
+    dose: { normal: "500mg PO Q12H", ckd: "250mg PO Q12H (CrCl <30 減半)", hd: "250mg PO Q12-24H (HD 後)", cvvhd: "500mg PO Q12H", capd: "250mg PO Q24H" }
+  },
+  "Fusidate Na": {
+    brand: "Disfect (PO)",
+    cls: "Fusidane (PO · Anti-Staph)", liverRisk: true, caution: true,
+    pearl: "🟡 口服抗 MSSA / MRSA 選項（骨髓炎、人工關節感染降階）；⚠️ 單用極易誘發抗藥性，深部感染建議併藥使用；肝膽異常小心膽汁鬱積。",
+    dose: { normal: "500mg PO Q8H (隨餐)", ckd: "500mg PO Q8H (免調)", hd: "500mg PO Q8H (免調)", cvvhd: "500mg PO Q8H", capd: "500mg PO Q8H" }
+  },
+  "Pipemidic Acid": {
+    brand: "Piperan (PO)",
+    cls: "Old Quinolone (PO · 僅膀胱炎)", pregAvoid: true, caution: true,
+    pearl: "🟡 傳統一代泌尿道 Quinolone，組織穿透差且抗藥率偏高，僅作單純性下泌尿道膀胱炎備選（不適用於腎盂腎炎或全身感染）。",
+    dose: { normal: "400mg PO Q12H", ckd: "避免使用 (CrCl <30 易蓄積)", hd: "避免使用", cvvhd: "不建議使用", capd: "避免使用" }
+  },
+  "Itraconazole": {
+    brand: "Sporanox (PO)",
+    cls: "Triazole (PO)", pregAvoid: true, qtRisk: true, liverRisk: true, caution: true,
+    pearl: "🟡 口服 Triazole（非重症麴菌病降階或特定深部黴菌）；膠囊須隨餐服以利吸收；⚠️ 具負向肌力（心衰竭慎用），尿液與 CSF 濃度低。",
+    dose: { normal: "200mg PO Q8H×3天 → 200mg QD-BID", ckd: "200mg PO QD-BID (免調)", hd: "200mg PO QD-BID (免調)", cvvhd: "200mg PO QD-BID", capd: "200mg PO QD-BID" }
+  }
+};
+
+
+// ================= HOSPITAL FORMULARY METADATA (FROM csmuh_formulary_2026.csv) =================
+const FORMULARY = {
+  "Cefazolin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "CEFA1",
+        "route": "IV",
+        "brand": "Stazolin (CEFA)",
+        "spec": "Cefazolin Sodium 1g/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Oxacillin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "院內常備(待補碼)",
+        "route": "IV",
+        "brand": "Oxacillin",
+        "spec": "院內現有品項（2026 CSV 漏列，待資訊室補碼）"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Ampicillin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "PENTI",
+        "route": "IV",
+        "brand": "Ampolin",
+        "spec": "Ampicillin Sodium 500mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Ampi-Sulb": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "UNAS1",
+        "route": "IVD",
+        "brand": "Unasyn",
+        "spec": "Ampicillin 1g + Sulbactam 0.5g/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Amo-Clav": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "AUGCA",
+        "route": "IV",
+        "brand": "AmoClav",
+        "spec": "Amoxicillin 1g + Clavulanic acid 0.2g/vial"
+      }
+    ],
+    "po": [
+      {
+        "code": "Curam(待補碼)",
+        "route": "PO",
+        "brand": "Curam 1000mg",
+        "spec": "Amoxicillin 875mg + Clavulanate 125mg/tab（CrCl<30 禁用）"
+      },
+      {
+        "code": "Anbicyn(待補碼)",
+        "route": "PO",
+        "brand": "Anbicyn 必百欣",
+        "spec": "Amoxicillin 500mg + Clavulanate 125mg/tab（625/375mg）"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Cefoxitin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "CEFO",
+        "route": "IV",
+        "brand": "Lifoxitin",
+        "spec": "Cefoxitin sodium 1g/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Flomoxef": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "FLUMI1",
+        "route": "IV",
+        "brand": "Flumarin",
+        "spec": "Flomoxef Na 1g/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Ceftriaxone": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "CEFT",
+        "route": "IVD",
+        "brand": "Ceftriaxone",
+        "spec": "Ceftriaxone 2g/vial (禁用含鈣液)"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Cefotaxime": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "CLAF1",
+        "route": "IV",
+        "brand": "Claforan",
+        "spec": "Cefotaxime sodium 1g/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Ertapenem": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "INVA",
+        "route": "IVD",
+        "brand": "Invanz / Ertapenem",
+        "spec": "Ertapenem 1g/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Ceftaroline": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "院內常備(待補碼)",
+        "route": "IVD",
+        "brand": "Zinforo / Ceftaroline",
+        "spec": "院內現有品項（2026 CSV 漏列，待資訊室補碼）"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Pip-Taz": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "TAPI4",
+        "route": "IVD",
+        "brand": "Tapimycin",
+        "spec": "Piperacillin 4g + Tazobactam 500mg/vial"
+      },
+      {
+        "code": "TAZOI",
+        "route": "IVD",
+        "brand": "Tazocin",
+        "spec": "Piperacillin 2g + Tazobactam 250mg/vial"
+      },
+      {
+        "code": "TAZOIA",
+        "route": "IVD",
+        "brand": "Pisutam",
+        "spec": "Piperacillin 2g + Tazobactam 250mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Cefo-Sulb": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "BROS1",
+        "route": "IVD",
+        "brand": "Brosym",
+        "spec": "Cefoperazone 1g + Sulbactam 1g/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Ceftazidime": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "FORT",
+        "route": "IV",
+        "brand": "Tatumcef",
+        "spec": "Ceftazidime 500mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Cefepime": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "MAXII",
+        "route": "IVD",
+        "brand": "Cefim",
+        "spec": "Cefepime HCl 500mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Meropenem": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "MEPE2",
+        "route": "IVD",
+        "brand": "Mepem 0.25g",
+        "spec": "Meropenem 0.25g/vial"
+      },
+      {
+        "code": "MEPEA",
+        "route": "IVD",
+        "brand": "Bojum 0.5g",
+        "spec": "Meropenem 0.5g/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Imipenem/Cilastatin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "CULI",
+        "route": "IVD",
+        "brand": "Culin",
+        "spec": "Imipenem 500mg + Cilastatin 500mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Moxifloxacin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "AVELI",
+        "route": "IVD",
+        "brand": "Avelox Inj",
+        "spec": "Moxifloxacin 400mg/250ml"
+      }
+    ],
+    "po": [
+      {
+        "code": "AVEL",
+        "route": "PO",
+        "brand": "Avelox / Mosflow",
+        "spec": "Moxifloxacin 400mg/tab"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Nemonoxacin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "TAIGI",
+        "route": "IVD",
+        "brand": "Taigexyn Inj",
+        "spec": "Nemonoxacin 500mg/250ml"
+      }
+    ],
+    "po": [
+      {
+        "code": "TAIG",
+        "route": "PO",
+        "brand": "Taigexyn",
+        "spec": "Nemonoxacin 250mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Levofloxacin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "CRAVI1",
+        "route": "IVD",
+        "brand": "Cravit Inj 250mg",
+        "spec": "Levofloxacin 250mg/50ml"
+      },
+      {
+        "code": "CRAVIA",
+        "route": "IVD",
+        "brand": "Levofloxacin 500mg",
+        "spec": "Levofloxacin 500mg/100ml/bot"
+      }
+    ],
+    "po": [
+      {
+        "code": "CRAV5",
+        "route": "PO",
+        "brand": "Cravit",
+        "spec": "Levofloxacin 500mg/tab"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Ciprofloxacin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "CIPRIA",
+        "route": "IVD",
+        "brand": "Seforce",
+        "spec": "Ciprofloxacin 400mg/200ml/vial"
+      }
+    ],
+    "po": [
+      {
+        "code": "CIPRT5",
+        "route": "PO",
+        "brand": "Ciflodal (Ciproxin)",
+        "spec": "Ciprofloxacin 500mg/tab"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Doxycycline": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "DORY",
+        "route": "PO",
+        "brand": "Doxymycin",
+        "spec": "Doxycycline 100mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Minocycline": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "院內常備(待補碼)",
+        "route": "IVD",
+        "brand": "Minocycline Inj",
+        "spec": "院內現有品項（2026 CSV 漏列，待資訊室補碼）"
+      }
+    ],
+    "po": [
+      {
+        "code": "院內常備(待補碼)",
+        "route": "PO",
+        "brand": "Minocycline Cap",
+        "spec": "依院內實際口服規格補碼"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Azithromycin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "ZITH",
+        "route": "PO",
+        "brand": "Zithromax",
+        "spec": "Azithromycin 250mg/cap"
+      },
+      {
+        "code": "ZITHS1",
+        "route": "PO",
+        "brand": "Zithromax Susp",
+        "spec": "Azithromycin 200mg/5ml x 15ml"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Fidaxomicin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "院內常備(待補碼)",
+        "route": "PO",
+        "brand": "Dificid 鼎腹欣",
+        "spec": "Fidaxomicin 200mg/tab（院內現有，待補碼）"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Metronidazole": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "SABS",
+        "route": "IVD",
+        "brand": "Metronidazole",
+        "spec": "Metronidazole 500mg/100ml/bot"
+      }
+    ],
+    "po": [
+      {
+        "code": "FLAG",
+        "route": "PO",
+        "brand": "Dynin",
+        "spec": "Metronidazole 250mg/tab"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "TMP-SMX": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "SEPTI",
+        "route": "IVD",
+        "brand": "Sevatrim",
+        "spec": "TMP 80mg + SMX 400mg/5ml/amp"
+      }
+    ],
+    "po": [
+      {
+        "code": "BAKT",
+        "route": "PO",
+        "brand": "Morcasin",
+        "spec": "TMP 80mg + SMX 400mg/tab"
+      },
+      {
+        "code": "SULF1",
+        "route": "PO",
+        "brand": "Baktar Syrup",
+        "spec": "TMP 8mg + SMX 40mg/ml"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Amikacin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "AMIK",
+        "route": "IVD",
+        "brand": "Acemycin",
+        "spec": "Amikacin 500mg/2ml/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Gentamicin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "GARAI",
+        "route": "IVD",
+        "brand": "Gentamycin",
+        "spec": "Gentamicin Sulfate 80mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Tigecycline": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "TYGA",
+        "route": "IVD",
+        "brand": "Tygacil",
+        "spec": "Tigecycline 50mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Fosfomycin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "UFO",
+        "route": "IVD",
+        "brand": "Folsmycin",
+        "spec": "Fosfomycin Sod 2g/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Polymyxin B": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "BOBI",
+        "route": "IVD",
+        "brand": "Bobimixyn",
+        "spec": "Polymyxin B sulfate 500,000U (50mg)/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Polymyxin E": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "COLI",
+        "route": "IVD",
+        "brand": "Colimycin",
+        "spec": "Colistin methanesulfonate 2MU/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Inhaled Polymyxin E": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "inh",
+    "iv": [],
+    "po": [],
+    "inh": [
+      {
+        "code": "COLI",
+        "route": "INH(霧化)",
+        "brand": "Colimycin",
+        "spec": "Colistin methanesulfonate 2MU/vial"
+      }
+    ],
+    "note": ""
+  },
+  "Vancomycin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "VANC",
+        "route": "IVD",
+        "brand": "Vancomycin",
+        "spec": "Vancomycin HCl 500mg/vial"
+      }
+    ],
+    "po": [
+      {
+        "code": "VANCOV",
+        "route": "PO",
+        "brand": "Vancomycin Cap",
+        "spec": "Vancomycin HCl 125mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Teicoplanin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "TARG4",
+        "route": "IV",
+        "brand": "Targocid",
+        "spec": "Teicoplanin 400mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Daptomycin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "CUBI",
+        "route": "IVD",
+        "brand": "Cubicin",
+        "spec": "Daptomycin 500mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Linezolid": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "ZYVOI",
+        "route": "IVD",
+        "brand": "Zyvox Inj",
+        "spec": "Linezolid 600mg/300ml/bag"
+      }
+    ],
+    "po": [
+      {
+        "code": "ZYVOT",
+        "route": "PO",
+        "brand": "Zyvox Tab",
+        "spec": "Linezolid 600mg/tab"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Clindamycin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "CLEOI",
+        "route": "IVD",
+        "brand": "Lindacin",
+        "spec": "Clindamycin Phosphate 300mg/2ml/amp"
+      }
+    ],
+    "po": [
+      {
+        "code": "CLEOT",
+        "route": "PO",
+        "brand": "Lindacin",
+        "spec": "Clindamycin 150mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Ceftazidime-avibactam": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "ZAVI",
+        "route": "IVD",
+        "brand": "Zavicefta",
+        "spec": "Ceftazidime 2g + Avibactam 0.5g/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Ceftolozane-tazobactam": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "ZERB",
+        "route": "IVD",
+        "brand": "Zerbaxa",
+        "spec": "Ceftolozane 1g + Tazobactam 0.5g/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Cefiderocol": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "FETR",
+        "route": "IVD",
+        "brand": "Fetroja",
+        "spec": "Cefiderocol 1g/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Imipenem-relebactam": {
+    "status": "not_imported",
+    "inFormulary": false,
+    "routeType": "iv",
+    "iv": [],
+    "po": [],
+    "inh": [],
+    "note": "本院目前未進口此藥（灰色顯示僅供國際指引參考；KPC-CRE / DTR-PsA 請改選院內現有之 Zavicefta、Zerbaxa 或 Fetroja）"
+  },
+  "Aztreonam-avibactam": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "院內常備(待補碼)",
+        "route": "IVD",
+        "brand": "Emblaveo",
+        "spec": "Aztreonam 1.5g + Avibactam 0.5g/vial（院內現有，待補碼）"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Anidulafungin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "ERAX",
+        "route": "IVD",
+        "brand": "Eraxis",
+        "spec": "Anidulafungin 100mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Micafungin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "MYCA",
+        "route": "IVD",
+        "brand": "Mycamine",
+        "spec": "Micafungin sodium 50mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Caspofungin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "CANC",
+        "route": "IVD",
+        "brand": "Cancidas",
+        "spec": "Caspofungin 50mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Fluconazole": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "DIFLI2A",
+        "route": "IVD",
+        "brand": "Diflucan Inj",
+        "spec": "Fluconazole 200mg/100ml/bot"
+      }
+    ],
+    "po": [
+      {
+        "code": "DIFLT",
+        "route": "PO",
+        "brand": "Diflucan Cap",
+        "spec": "Fluconazole 50mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Liposomal Amphotericin B": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "AMBI",
+        "route": "IVD",
+        "brand": "Ampholipad",
+        "spec": "Amphotericin B liposome 50mg/vial"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": ""
+  },
+  "Amphotericin B deoxycholate": {
+    "status": "special_import",
+    "inFormulary": false,
+    "routeType": "iv",
+    "iv": [
+      {
+        "code": "專案進口",
+        "route": "IVD",
+        "brand": "Fungizone",
+        "spec": "Amphotericin B deoxycholate 50mg/vial（專案進口，非院內常備）"
+      }
+    ],
+    "po": [],
+    "inh": [],
+    "note": "院內無常備，僅透過專案進口取得 Fungizone（使用須走專案申請流程）"
+  },
+  "Flucytosine": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "FLUS",
+        "route": "PO",
+        "brand": "Flusine",
+        "spec": "Flucytosine 500mg/tab"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Voriconazole": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "VFENI",
+        "route": "IVD",
+        "brand": "Vfend Inj",
+        "spec": "Voriconazole 200mg/vial"
+      }
+    ],
+    "po": [
+      {
+        "code": "VFEN",
+        "route": "PO",
+        "brand": "Vfend Tab",
+        "spec": "Voriconazole 50mg/tab"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Isavuconazole": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "CRESE",
+        "route": "IVD",
+        "brand": "Cresemba Inj",
+        "spec": "Isavuconazonium 372mg (eq. 200mg)/vial"
+      }
+    ],
+    "po": [
+      {
+        "code": "CRESET",
+        "route": "PO",
+        "brand": "Cresemba Cap",
+        "spec": "Isavuconazonium 100mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Posaconazole": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "both",
+    "iv": [
+      {
+        "code": "POSAI",
+        "route": "IVD",
+        "brand": "Posanol Inj",
+        "spec": "Posaconazole 300mg/16.7ml/vial"
+      }
+    ],
+    "po": [
+      {
+        "code": "POSAT",
+        "route": "PO",
+        "brand": "Posanol Tab",
+        "spec": "Posaconazole 100mg/tab"
+      },
+      {
+        "code": "POSA",
+        "route": "PO",
+        "brand": "Noxafil Susp",
+        "spec": "Posaconazole 40mg/ml, 105ml/bot"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Amoxicillin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "HICO",
+        "route": "PO",
+        "brand": "Amoxicillin (Hiconcil)",
+        "spec": "Amoxicillin 250mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Dicloxacillin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "DICL",
+        "route": "PO",
+        "brand": "Diclocin",
+        "spec": "Dicloxacillin Na 250mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Cephalexin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "KEFL1",
+        "route": "PO",
+        "brand": "Cephanmycin",
+        "spec": "Cephalexin 250mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Cefaclor": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "KEFL2",
+        "route": "PO",
+        "brand": "Cero",
+        "spec": "Cefaclor 250mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Cefixime": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "CEFI",
+        "route": "PO",
+        "brand": "Cexime",
+        "spec": "Cefixime 100mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Clarithromycin": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "KLAR5",
+        "route": "PO",
+        "brand": "Klaricid",
+        "spec": "Clarithromycin 500mg/tab"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Fusidate Na": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "FUCIT",
+        "route": "PO",
+        "brand": "Disfect",
+        "spec": "Fusidate Na 250mg/tab"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Pipemidic Acid": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "DOLC",
+        "route": "PO",
+        "brand": "Piperan",
+        "spec": "Pipemidic Acid 250mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
+  },
+  "Itraconazole": {
+    "status": "stocked",
+    "inFormulary": true,
+    "routeType": "po",
+    "iv": [],
+    "po": [
+      {
+        "code": "SPOR",
+        "route": "PO",
+        "brand": "Sporanox",
+        "spec": "Itraconazole 100mg/cap"
+      }
+    ],
+    "inh": [],
+    "note": ""
   }
 };
 
@@ -2384,7 +4433,8 @@ const FAMILY_LABELS = {
   polymyxin: "Polymyxin 類",
   echinocandin: "Echinocandin 類（抗黴菌）",
   triazole: "Triazole 類（抗黴菌）",
-  polyene: "Polyene / Amphotericin B 類（抗黴菌）"
+  polyene: "Polyene / Amphotericin B 類（抗黴菌）",
+  macrolide: "Macrolide 類（巨環類）"
 };
 
 const DRUG_FAMILY = {
@@ -2441,7 +4491,17 @@ const DRUG_FAMILY = {
   "Posaconazole": "triazole",
   // Polyenes (2)
   "Liposomal Amphotericin B": "polyene",
-  "Amphotericin B deoxycholate": "polyene"
+  "Amphotericin B deoxycholate": "polyene",
+  // Added Oral Formulary Drugs & Macrolides
+  "Amoxicillin": "beta_lactam",
+  "Dicloxacillin": "beta_lactam",
+  "Cephalexin": "beta_lactam",
+  "Cefaclor": "beta_lactam",
+  "Cefixime": "beta_lactam",
+  "Pipemidic Acid": "quinolone",
+  "Azithromycin": "macrolide",
+  "Clarithromycin": "macrolide",
+  "Itraconazole": "triazole"
 };
 
 // Broad-spectrum agents with strong intrinsic anaerobic coverage (for double-anaerobe alert with Metronidazole)
@@ -2725,6 +4785,7 @@ const NHI_OPTIONS = [
 // ================= STATE =================
 let state = {
   page: 1,
+  routeFilter: "all", // all | iv | po | both | formulary
   pt: { age: 68, sex: "M", weight: 65, cr: 0.79, sofa: 3, apache: 12, cci: 4 },
   vasoMlHr: { norepi: 0, vaso: 0, epi: 0, dopa: 0, dobu: 0 },
   // HIS Auto-Detection vs Clinician Verification for Dialysis
@@ -2927,10 +4988,11 @@ function getSingleSiteRules(site, tier) {
         { name: "Caspofungin", reason: "Echinocandin 尿液排泄濃度極低（<2%），泌尿道感染治療失敗率高。" },
         { name: "Liposomal Amphotericin B", reason: "微脂體劑型腎小管排泄與尿液活性濃度極低，不適用於 Fungal UTI。" },
         { name: "Posaconazole", reason: "尿液原型排泄濃度極低，不建議用於泌尿道黴菌感染。" },
-        { name: "Isavuconazole", reason: "尿液原型排泄濃度極低（<1%），不建議用於泌尿道黴菌感染。" }
+        { name: "Isavuconazole", reason: "尿液原型排泄濃度極低（<1%），不建議用於泌尿道黴菌感染。" },
+        { name: "Itraconazole", reason: "尿液原型排泄濃度極低，不適用於泌尿道黴菌感染。" }
       ];
     } else if (site === "ipa") {
-      rec = ["Voriconazole", "Posaconazole", "Liposomal Amphotericin B"];
+      rec = ["Voriconazole", "Posaconazole", "Liposomal Amphotericin B", "Itraconazole"];
       consultPool = ["Isavuconazole"];
       notRec = [{ name: "Fluconazole", reason: "Fluconazole 對麴菌 (Aspergillus) 天然無效。" }];
     } else if (site === "mucor") {
@@ -2939,7 +5001,8 @@ function getSingleSiteRules(site, tier) {
       alerts.push({ type: "amber", text: "⚠️ <strong>毛黴菌病 (Mucormycosis)</strong> 首選為 Liposomal Amphotericin B（高劑量）並評估外科清創。" });
       notRec = [
         { name: "Voriconazole", reason: "毛黴菌 (Mucorales) 對 Voriconazole 天然具抗藥性，嚴禁使用。" },
-        { name: "Fluconazole", reason: "Fluconazole 對毛黴菌 (Mucorales) 天然無效。" }
+        { name: "Fluconazole", reason: "Fluconazole 對毛黴菌 (Mucorales) 天然無效。" },
+        { name: "Itraconazole", reason: "對毛黴菌 (Mucorales) 缺乏可靠臨床療效，不建議使用。" }
       ];
     } else if (site === "crypto_cns" || site === "cns_other_fungal") {
       rec = site === "crypto_cns"
@@ -2949,7 +5012,8 @@ function getSingleSiteRules(site, tier) {
       notRec = [
         { name: "Anidulafungin", reason: "無法有效穿透血腦屏障 (BBB)，CSF 濃度不足。" },
         { name: "Micafungin", reason: "無法有效穿透血腦屏障 (BBB)，CSF 濃度不足。" },
-        { name: "Caspofungin", reason: "無法有效穿透血腦屏障 (BBB)，CSF 濃度不足。" }
+        { name: "Caspofungin", reason: "無法有效穿透血腦屏障 (BBB)，CSF 濃度不足。" },
+        { name: "Itraconazole", reason: "腦脊髓液 (CSF) 穿透力極差，不適用於中樞神經黴菌感染。" }
       ];
     }
     return { rec, consultPool, notRec, alerts };
@@ -2967,12 +5031,12 @@ function getSingleSiteRules(site, tier) {
     return { rec, consultPool, notRec, alerts };
   }
   if (site === "lepto") {
-    rec = ["Ceftriaxone", "Doxycycline", "Minocycline", "Ampicillin", "Azithromycin"];
+    rec = ["Ceftriaxone", "Doxycycline", "Minocycline", "Ampicillin", "Amoxicillin", "Azithromycin"];
     alerts.push({ type: "blue", text: "💡 <strong>鉤端螺旋體病</strong>：重症住院首選 IV Ceftriaxone 或 Ampicillin；輕中度可選 Doxycycline / IV Minocycline。" });
     return { rec, consultPool, notRec, alerts };
   }
   if (site === "atypical_gen") {
-    rec = ["Doxycycline", "Azithromycin", "Minocycline", "Moxifloxacin", "Levofloxacin", "Ceftriaxone"];
+    rec = ["Doxycycline", "Azithromycin", "Clarithromycin", "Minocycline", "Moxifloxacin", "Levofloxacin", "Ceftriaxone"];
     alerts.push({ type: "blue", text: "💡 非典型病原（<i>Mycoplasma</i> / <i>Chlamydia</i>）首選 <strong>Doxycycline</strong> 或 Azithromycin；若為 PID 請併 Ceftriaxone。" });
     return { rec, consultPool, notRec, alerts };
   }
@@ -2989,7 +5053,7 @@ function getSingleSiteRules(site, tier) {
   }
   if (site === "gastroenteritis") {
     if (tier === "community") {
-      rec = ["Ceftriaxone", "Ciprofloxacin", "Azithromycin", "Levofloxacin", "Metronidazole"];
+      rec = ["Ceftriaxone", "Ciprofloxacin", "Azithromycin", "Levofloxacin", "Cefixime", "Metronidazole"];
       alerts.push({ type: "blue", text: "💡 多數急性腸胃炎為病毒性或自限性；僅於發燒、血便、菌血症疑慮或免疫不全時開立抗生素。" });
       notRec = [
         { name: "Pip-Taz", reason: "一般社區型腸炎無需抗綠膿桿菌廣效覆蓋。" },
@@ -3005,7 +5069,7 @@ function getSingleSiteRules(site, tier) {
   }
   if (site === "urti") {
     if (tier === "community") {
-      rec = ["Amo-Clav", "Ampi-Sulb", "Cefazolin", "Ceftriaxone", "Azithromycin", "Doxycycline", "Minocycline", "Moxifloxacin", "Levofloxacin"];
+      rec = ["Amo-Clav", "Amoxicillin", "Ampi-Sulb", "Cephalexin", "Cefaclor", "Cefazolin", "Ceftriaxone", "Azithromycin", "Clarithromycin", "Doxycycline", "Minocycline", "Cefixime", "Moxifloxacin", "Levofloxacin"];
       alerts.push({ type: "blue", text: "💡 多數上呼吸道感染為病毒性，請確認符合細菌性適應症後再開立。" });
       notRec = [
         { name: "Pip-Taz", reason: "上呼吸道感染不建議常規開立抗綠膿桿菌廣效藥物。" },
@@ -3027,7 +5091,7 @@ function getSingleSiteRules(site, tier) {
         rec = ["Ampi-Sulb", "Amo-Clav", "Flomoxef", "Ceftriaxone", "Cefotaxime", "Metronidazole", "Moxifloxacin", "Doxycycline", "Minocycline", "Ertapenem", "Cefazolin", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Linezolid"];
         alerts.push({ type: "blue", text: site === "lung_abscess" ? "💡 <strong>肺膿瘍 / 膿胸</strong>需涵蓋厭氧菌，已優先排列厭氧覆蓋選項。" : "💡 已勾選「吸入性肺炎」：優先排列厭氧菌覆蓋藥物（可併 Doxycycline 涵蓋非典型）。" });
       } else {
-        rec = ["Ceftriaxone", "Cefotaxime", "Amo-Clav", "Ampi-Sulb", "Doxycycline", "Azithromycin", "Minocycline", "Moxifloxacin", "Nemonoxacin", "Levofloxacin", "Cefazolin", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Linezolid"];
+        rec = ["Ceftriaxone", "Amo-Clav", "Ampi-Sulb", "Cefotaxime", "Doxycycline", "Azithromycin", "Clarithromycin", "Minocycline", "Moxifloxacin", "Nemonoxacin", "Levofloxacin", "Amoxicillin", "Cefaclor", "Cefixime", "Cefazolin", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Linezolid"];
       }
       notRec = [
         { name: "Daptomycin", reason: "會被肺泡表面張力素 (Pulmonary surfactant) 去活化，嚴禁使用於肺炎或肺膿瘍。" },
@@ -3048,8 +5112,8 @@ function getSingleSiteRules(site, tier) {
   if (site === "cystitis" || site === "cuti_apn" || site === "cauti" || site === "prostatitis") {
     if (tier === "community") {
       rec = site === "cystitis"
-        ? ["Cefazolin", "Cefoxitin", "Flomoxef", "Fosfomycin", "TMP-SMX", "Amo-Clav", "Ceftriaxone", "Gentamicin"]
-        : ["Cefazolin", "Ceftriaxone", "Cefotaxime", "Cefoxitin", "Flomoxef", "TMP-SMX", "Amikacin", "Gentamicin", "Ertapenem", "Vancomycin", "Teicoplanin", "Linezolid"];
+        ? ["Cefazolin", "Cephalexin", "Cefoxitin", "Flomoxef", "Cefaclor", "Cefixime", "TMP-SMX", "Amo-Clav", "Amoxicillin", "Fosfomycin", "Ceftriaxone", "Gentamicin", "Pipemidic Acid"]
+        : ["Cefazolin", "Ceftriaxone", "Cefotaxime", "Cefoxitin", "Flomoxef", "Cefixime", "TMP-SMX", "Amikacin", "Gentamicin", "Ertapenem", "Cephalexin", "Vancomycin", "Teicoplanin", "Linezolid"];
       if (site === "prostatitis") {
         rec = ["Ceftriaxone", "Levofloxacin", "Ciprofloxacin", "TMP-SMX", "Cefazolin", "Cefotaxime", "Ertapenem"];
         alerts.push({ type: "blue", text: "💡 急性前列腺炎需考量前列腺組織穿透力（FQ / TMP-SMX / 3GC 較佳）。" });
@@ -3170,14 +5234,14 @@ function getSingleSiteRules(site, tier) {
   if (tier === "community") {
     rec = site === "nec_fasc"
       ? ["Clindamycin", "Linezolid", "Ampi-Sulb", "Amo-Clav", "Ceftriaxone", "Cefotaxime", "Metronidazole", "Cefazolin", "Oxacillin", "Tigecycline", "Minocycline", "Vancomycin", "Teicoplanin", "Daptomycin"]
-      : ["Cefazolin", "Oxacillin", "Ampi-Sulb", "Amo-Clav", "Ceftriaxone", "Cefotaxime", "Moxifloxacin", "Nemonoxacin", "Doxycycline", "Minocycline", "Tigecycline", "Ceftaroline", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid"];
+      : ["Cefazolin", "Oxacillin", "Cephalexin", "Dicloxacillin", "Ampi-Sulb", "Amo-Clav", "Ceftriaxone", "Cefotaxime", "Cefaclor", "Moxifloxacin", "Nemonoxacin", "Doxycycline", "Minocycline", "Tigecycline", "Ceftaroline", "Fusidate Na", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid"];
     notRec = [
       { name: "Pip-Taz", reason: "社區單純軟組織/骨關節感染無需常規覆蓋綠膿桿菌。" },
       { name: "Cefepime", reason: "社區單純軟組織/骨關節感染無需常規覆蓋綠膿桿菌。" },
       { name: "Meropenem", reason: "社區單純軟組織/骨關節感染避免過度使用後線藥物。" }
     ];
   } else if (tier === "hospital") {
-    rec = ["Cefepime", "Cefo-Sulb", "Pip-Taz", "Ceftazidime", "Levofloxacin", "Meropenem", "Imipenem/Cilastatin", "Minocycline", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid", "Clindamycin"];
+    rec = ["Cefepime", "Cefo-Sulb", "Pip-Taz", "Ceftazidime", "Levofloxacin", "Meropenem", "Imipenem/Cilastatin", "Minocycline", "Ceftaroline", "Tigecycline", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid", "Clindamycin", "Fusidate Na"];
   } else {
     rec = ["Meropenem", "Imipenem/Cilastatin", "Polymyxin B", "Minocycline", "Daptomycin", "Vancomycin", "Teicoplanin", "Linezolid", "Clindamycin"];
     consultPool = [...ADV_NOVEL_BAC];
@@ -3318,7 +5382,7 @@ function getRecommendations() {
 
   if (state.safety.liverAbn) {
     safetyBannerParts.push("肝功能異常/黃疸（降級 Moxifloxacin/Tigecycline/Ceftriaxone，推升 Cefotaxime）");
-    ["Moxifloxacin", "Tigecycline", "Ceftriaxone", "Voriconazole", "Caspofungin"].forEach(n => {
+    ["Moxifloxacin", "Tigecycline", "Ceftriaxone", "Voriconazole", "Caspofungin", "Clarithromycin", "Fusidate Na", "Itraconazole"].forEach(n => {
       demote(n, n === "Ceftriaxone" ? "膽汁代謝／黃疸降順位（優先 Cefotaxime）" : "肝功能異常降順位／留意肝毒");
     });
     if (rec.includes("Cefotaxime")) promote("Cefotaxime", "腎臟代謝，黃疸/膽道阻塞優先於 Ceftriaxone");
@@ -3338,7 +5402,7 @@ function getRecommendations() {
 
   if (state.safety.qt) {
     safetyBannerParts.push("QT 延長（降級 FQ/Azithromycin/Voriconazole）");
-    ["Moxifloxacin", "Levofloxacin", "Ciprofloxacin", "Nemonoxacin", "Azithromycin", "Voriconazole", "Posaconazole", "Fluconazole"].forEach(n => demote(n, "具 QT 延長風險，已降順位"));
+    ["Moxifloxacin", "Levofloxacin", "Ciprofloxacin", "Nemonoxacin", "Azithromycin", "Clarithromycin", "Voriconazole", "Posaconazole", "Fluconazole", "Itraconazole"].forEach(n => demote(n, "具 QT 延長風險，已降順位"));
     if (consultPool.includes("Isavuconazole")) rankNotes["Isavuconazole"] = { dir: "up", text: "⬆️ 會縮短 QT（QT 延長優選）" };
   }
 
@@ -3812,6 +5876,16 @@ function goToPage1() {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+function setRouteFilter(f) {
+  state.routeFilter = f;
+  ["all", "iv", "po", "both", "formulary"].forEach(k => {
+    const idMap = { all: "rfAll", iv: "rfIv", po: "rfPo", both: "rfBoth", formulary: "rfFormOnly" };
+    const el = document.getElementById(idMap[k]);
+    if (el) el.classList.toggle("active", k === f);
+  });
+  renderDrugs();
+}
+
 function revealRecommendations() { goToPage2(); }
 function hideRecommendations() { goToPage1(); }
 
@@ -3838,6 +5912,12 @@ function resetForm() {
 function handleDrugClick(name, category, reason) {
   const val = checkCultureValidation();
   if (val.status === "mismatch") { openMismatchModal(); return; }
+
+  const fm = FORMULARY[name];
+  if (fm && fm.status === "not_imported") {
+    alert(`【院內未進口藥品】\n${name} 目前本院尚未進口，僅保留於頁面以灰色呈現作為國際治療指引參考。\n\n建議替代方案：若需涵蓋 KPC-CRE 或 DTR P. aeruginosa，請改選院內現有之 Ceftazidime-avibactam (Zavicefta)、Ceftolozane-tazobactam (Zerbaxa) 或 Cefiderocol (Fetroja) 發送感染科照會。`);
+    return;
+  }
 
   const existingIdx = state.cart.findIndex(c => c.name === name);
   if (existingIdx >= 0) {
@@ -4095,7 +6175,12 @@ function openSummaryModal() {
   const drugLines = state.cart.map((c, idx) => {
     const d = DRUGS[c.name];
     const dose = d ? d.dose[renalKey] : "依標準劑量";
-    const dispName = d && d.brand ? `${c.name} (${d.brand})` : c.name;
+    const fm = FORMULARY[c.name];
+    const codesArr = fm ? [...fm.iv, ...fm.po, ...fm.inh].map(x => `${x.code}/${x.route}`) : [];
+    const codeStr = (fm && fm.status === "special_import")
+      ? " [📦 專案進口 Fungizone，需走專案申請]"
+      : (codesArr.length ? ` [${codesArr.join(", ")}]` : " [院內常備]");
+    const dispName = (d && d.brand ? `${c.name} (${d.brand})` : c.name) + codeStr;
 
     const comboTag = c.specialComboNote ? `\n     [⚡ 特殊併用註記] ${c.specialComboNote}` : "";
     if (c.consultRequired) {
@@ -4128,7 +6213,7 @@ function openSummaryModal() {
 
   updateInboxBadge();
 
-  const out = `【適應症導向抗生素處方紀錄 (IBP v7)】
+  const out = `【適應症導向抗生素處方紀錄 (IBP v9)】
 病人參數：${state.pt.age}歲 ${state.pt.sex} · ${state.pt.weight} kg｜SOFA ${state.pt.sofa} · APACHE II ${state.pt.apache} · CCI ${state.pt.cci}
 升壓/強心劑：${vasoLine}
 腎功能/透析：${renalText}
@@ -4746,16 +6831,54 @@ function buildDrugCard(name, category, notRecReason, rankNote, prioInfo) {
   const renalKey = getEffectiveRenalKey();
   const sc = !isSelected ? checkSameClassConflict(name) : null;
 
+  const fm = FORMULARY[name] || { status: "not_imported", inFormulary: false, routeType: "none", iv: [], po: [], inh: [], note: "" };
+  const isNotImported = fm.status === "not_imported";
+  const isSpecialImport = fm.status === "special_import";
+
   let classes = "drug-card";
-  if (category === "rec" && prioInfo) {
-    if (prioInfo.tier === "best") classes += " prio-best";
-    else if (prioInfo.tier === "second") classes += " prio-second";
+  if (isNotImported) {
+    classes += " not-imported-card";
+  } else {
+    if (category === "rec" && prioInfo) {
+      if (prioInfo.tier === "best") classes += " prio-best";
+      else if (prioInfo.tier === "second") classes += " prio-second";
+    }
+    if (isSpecialImport) classes += " non-formulary-card";
+    if (isSelected) classes += " selected";
+    if (category === "rec" && d.caution && (!prioInfo || prioInfo.tier === "usable")) classes += " caution";
+    if (category === "notRec") classes += " notrec";
+    if (isConsult) classes += " consult-card";
+    if (sc) classes += sc.exception ? " same-class-special" : " same-class-blocked";
   }
-  if (isSelected) classes += " selected";
-  if (category === "rec" && d.caution && (!prioInfo || prioInfo.tier === "usable")) classes += " caution";
-  if (category === "notRec") classes += " notrec";
-  if (isConsult) classes += " consult-card";
-  if (sc) classes += sc.exception ? " same-class-special" : " same-class-blocked";
+
+  // Build Route & Hospital Code Badges
+  let routeBadgeHtml = "";
+  let codePillsHtml = "";
+  let specLines = [];
+  if (isNotImported) {
+    routeBadgeHtml = `<span class="rt-badge notimp">⬜ 院內未進口（國際指引參考）</span>`;
+    if (fm.note) specLines = [fm.note];
+  } else if (isSpecialImport) {
+    routeBadgeHtml = `<span class="rt-badge specimp">📦 專案進口（Fungizone · 非院內常備）</span>`;
+    const allItems = [...fm.iv, ...fm.po, ...fm.inh];
+    codePillsHtml = allItems.map(x => `<span class="code-pill">${x.code}·${x.route}</span>`).join("");
+    specLines = fm.note ? [fm.note] : allItems.map(x => `<b>${x.code}</b> (${x.route}): ${x.spec}`);
+  } else {
+    if (fm.routeType === "both") {
+      routeBadgeHtml = `<span class="rt-badge both">🔄 針劑 IV ＋ 口服 PO</span>`;
+    } else if (fm.routeType === "iv") {
+      routeBadgeHtml = `<span class="rt-badge iv">💉 僅針劑 IV</span>`;
+    } else if (fm.routeType === "po") {
+      routeBadgeHtml = `<span class="rt-badge po">💊 僅口服 PO</span>`;
+    } else if (fm.routeType === "inh") {
+      routeBadgeHtml = `<span class="rt-badge inh">💨 霧化吸入（共用 COLI 針劑）</span>`;
+    }
+    const allItems = [...fm.iv, ...fm.po, ...fm.inh];
+    codePillsHtml = allItems.map(x => `<span class="code-pill">${x.code}·${x.route}</span>`).join("");
+    specLines = allItems.map(x => `<b>${x.code}</b> (${x.route}): ${x.spec}`);
+  }
+  const routeRowHtml = `<div class="route-row">${routeBadgeHtml}${codePillsHtml}</div>` +
+    (specLines.length ? `<div class="formulary-spec-line">${specLines.join("<br>")}</div>` : "");
 
   let prioRibbonHtml = "";
   if (category === "rec" && prioInfo) {
@@ -4768,7 +6891,8 @@ function buildDrugCard(name, category, notRecReason, rankNote, prioInfo) {
   }
 
   let tagHtml = `<span class="drug-class">${d.cls}</span>`;
-  if (isConsult) tagHtml = `<span class="drug-class consult-tag">📨 需照會感染科</span>`;
+  if (isNotImported) tagHtml = `<span class="drug-class grey-tag">⬜ 未進口・參考</span>`;
+  else if (isConsult) tagHtml = `<span class="drug-class consult-tag">📨 需照會感染科</span>`;
   else if (category === "notRec") tagHtml = `<span class="drug-class red-tag">🔴 不建議</span>`;
   else if (d.caution) tagHtml = `<span class="drug-class caution-tag">🟡 次選 / 注意</span>`;
 
@@ -4783,8 +6907,9 @@ function buildDrugCard(name, category, notRecReason, rankNote, prioInfo) {
 
   const doseStr = d.dose[renalKey] || d.dose.normal;
   const escapedReason = (notRecReason || "").replace(/'/g, "\\'");
-  let footerRight = isSelected ? "✓ 已加入處方車" : (isConsult ? "📨 點擊發送正式照會" : "+ 點擊選擇");
-  if (!isSelected && sc) footerRight = sc.exception ? "⚡ 檢視特殊併用" : "🚫 同類阻擋 / 取代";
+  let footerRight = isSelected ? "✓ 已加入處方車" : (isConsult ? "📨 點擊發送正式照會" : (isSpecialImport ? "📦 專案進口申請" : "+ 點擊選擇"));
+  if (isNotImported) footerRight = "⬜ 本院未進口（僅供參考）";
+  else if (!isSelected && sc) footerRight = sc.exception ? "⚡ 檢視特殊併用" : "🚫 同類阻擋 / 取代";
   else if (category === "notRec" && !isSelected) footerRight = "⚠️ 點擊可覆寫";
 
   return `
@@ -4798,6 +6923,7 @@ function buildDrugCard(name, category, notRecReason, rankNote, prioInfo) {
           </div>
           ${tagHtml}
         </div>
+        ${routeRowHtml}
         ${scPill}
         ${rankNote ? `<div class="rank-pill ${rankNote.dir}">${rankNote.text}</div>` : ""}
         <div class="drug-dose" style="margin-top:6px;">劑量參考：${doseStr}</div>
@@ -4849,9 +6975,19 @@ function renderDrugs() {
   document.getElementById("alertsContainer").innerHTML = alerts.map(a => `<div class="alert-box ${a.type}"><div>${a.text}</div></div>`).join("");
 
   const filterDrug = (n) => {
+    const fm = FORMULARY[n] || { inFormulary: false, routeType: "none", iv: [], po: [], inh: [], note: "" };
+    // Route / Formulary filter
+    if (state.routeFilter === "iv" && !(fm.routeType === "iv" || fm.routeType === "both")) return false;
+    if (state.routeFilter === "po" && !(fm.routeType === "po" || fm.routeType === "both")) return false;
+    if (state.routeFilter === "both" && fm.routeType !== "both") return false;
+    if (state.routeFilter === "formulary" && !fm.inFormulary) return false;
+
     if (!q) return true;
     const d = DRUGS[n];
+    const allItems = [...fm.iv, ...fm.po, ...fm.inh];
+    const hitCode = allItems.some(x => x.code.toLowerCase().includes(q) || x.brand.toLowerCase().includes(q) || x.spec.toLowerCase().includes(q));
     return n.toLowerCase().includes(q)
+      || hitCode
       || (d && d.brand && d.brand.toLowerCase().includes(q))
       || (d && d.pearl.toLowerCase().includes(q))
       || (d && d.cls.toLowerCase().includes(q));
