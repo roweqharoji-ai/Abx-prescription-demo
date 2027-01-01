@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <!--
 ================================================================================
-  HOSPITAL IT & AI CODING ASSISTANT ARCHITECTURE SPECIFICATION (IBP v13 — Clinical Starter Hierarchy + Severity-Stratified MDRO Escalation + Evidence Rulebook + 115H1 Antibiogram + ASA Engine)
+  HOSPITAL IT & AI CODING ASSISTANT ARCHITECTURE SPECIFICATION (IBP v14 — Strict Targeted AST Gate + Clinical Starter Hierarchy + Severity-Stratified MDRO Triage + Evidence Rulebook + ASA Engine)
 ================================================================================
   Target Audience : Hospital IT Department & AI-Assisted Engineering Teams
   Clinical Purpose: Indication-Based Prescribing (IBP) for Antimicrobials in HIS
@@ -46,10 +46,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>適應症導向抗生素處方系統 (IBP) v13 — 起手安全排序・MDRO 輕重分流・實證規則庫・ASA 升降階</title>
+<title>適應症導向抗生素處方系統 (IBP) v14 — 嚴格針對性藥敏防呆・起手排序・MDRO 分流・ASA 升降階</title>
 <script type="application/json" id="his-ibp-system-spec">
 {
-  "spec_version": "IBP-HIS-Spec-v13.0-StarterHierarchy-MDROSeverityTriage",
+  "spec_version": "IBP-HIS-Spec-v14.0-StrictTargetedASTGate",
   "system_name": "適應症導向抗生素處方系統 (Indication-Based Prescribing, IBP)",
   "purpose": "提供醫院資訊室與 AI 開發工具之完整功能原型與規格藍圖。採用『先確認 HIS 自動帶入之病人資料與處方適應症（第一頁）→ 再呈現優先順序排序之抗生素選擇清單（下一頁）』兩頁式流程。",
   "core_ui_principles": {
@@ -175,7 +175,8 @@
     "strategy_by_pathogen": "細菌僅『經驗性 / 針對性』；黴菌具『經驗性 / 搶先性 (GM/BDG/影像) / 針對性』。",
     "targeted_culture_validation": {
       "single_site_mismatch": "HARD BLOCK：培養結果不符合診斷時阻擋繼續選藥與送出，提示改選經驗性、改選對應培養、或加列合併診斷。",
-      "dual_site_partial_match": "雙重感染（主+次診斷）若培養僅吻合其一，不阻擋，自動將整體策略轉為『經驗性（併參考已選培養）』並套用雙部位 PK/PD 防呆聯集。"
+      "dual_site_partial_match": "雙重感染（主+次診斷）若培養僅吻合其一，不阻擋，自動將整體策略轉為『經驗性（併參考已選培養）』並套用雙部位 PK/PD 防呆聯集。",
+      "strict_targeted_ast_gate": "HARD RULE (v14): 針對性治療且培養與診斷完全吻合 (status === 'ok') 時，必須清除所有經驗性殘留主軸藥物；凡培養報告判讀為 R（含直接藥敏 R 與菌株天然抗藥 ByClinical R）或未涵蓋該菌種之藥物，一律自推薦主軸移出並歸入『🔴 不建議使用』；若培養本身屬高度抗藥菌（MDR-PsA / CRAB / KPC-CRE / VRE），自動升格抗藥層級並將藥敏確認有效 (S) 之後線新藥推升至頂部針對性專區；需厭氧覆蓋之多菌種部位（肺膿瘍、腹腔感染、腦膿瘍）則將 Metronidazole 保留於獨立併藥專區 (Adjunct)。"
     },
     "priority_labeling": {
       "rank_1": "🥇 最推薦 (第 1 順位)",
@@ -1774,14 +1775,46 @@
     "triggerLabResult": "S",
     "description": "MSSA 通則：Oxacillin 敏感即可推導 Cefazolin / Dicloxacillin / Cephalexin / Amo-Clav / Ampi-Sulb 具臨床療效，無需保留抗 MRSA 糖肽類或抗綠膿桿菌廣效藥。",
     "clinicalRules": [
-      {"drug": "Oxacillin", "susceptibility": "S", "highDose": false},
-      {"drug": "Cefazolin", "susceptibility": "S", "highDose": false},
-      {"drug": "Dicloxacillin", "susceptibility": "S", "highDose": false},
-      {"drug": "Cephalexin", "susceptibility": "S", "highDose": false},
-      {"drug": "Amo-Clav", "susceptibility": "S", "highDose": false},
-      {"drug": "Ampi-Sulb", "susceptibility": "S", "highDose": false},
-      {"drug": "Vancomycin", "susceptibility": "S", "highDose": false},
-      {"drug": "Teicoplanin", "susceptibility": "S", "highDose": false}
+      {
+        "drug": "Oxacillin",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Cefazolin",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Dicloxacillin",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Cephalexin",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Amo-Clav",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Ampi-Sulb",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Vancomycin",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Teicoplanin",
+        "susceptibility": "S",
+        "highDose": false
+      }
     ]
   },
   {
@@ -1791,15 +1824,116 @@
     "triggerLabResult": "R",
     "description": "MRSA 通則：Oxacillin 抗藥即推導傳統 Beta-lactam（含頭孢、Pip-Taz、Carbapenem；不含 Ceftaroline）臨床皆為 R。",
     "clinicalRules": [
-      {"drug": "Cefazolin", "susceptibility": "R", "highDose": false},
-      {"drug": "Oxacillin", "susceptibility": "R", "highDose": false},
-      {"drug": "Ampi-Sulb", "susceptibility": "R", "highDose": false},
-      {"drug": "Amo-Clav", "susceptibility": "R", "highDose": false},
-      {"drug": "Ceftriaxone", "susceptibility": "R", "highDose": false},
-      {"drug": "Pip-Taz", "susceptibility": "R", "highDose": false},
-      {"drug": "Cefepime", "susceptibility": "R", "highDose": false},
-      {"drug": "Meropenem", "susceptibility": "R", "highDose": false},
-      {"drug": "Ceftaroline", "susceptibility": "S", "highDose": false}
+      {
+        "drug": "Cefazolin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Oxacillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampi-Sulb",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Amo-Clav",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftriaxone",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Pip-Taz",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefepime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Meropenem",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftaroline",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Amoxicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cephalexin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefaclor",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefixime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Dicloxacillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefotaxime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftazidime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefoxitin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Flomoxef",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefo-Sulb",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ertapenem",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Imipenem/Cilastatin",
+        "susceptibility": "R",
+        "highDose": false
+      }
     ]
   },
   {
@@ -1809,16 +1943,126 @@
     "triggerLabResult": "R",
     "description": "ESBL 產酶腸桿菌通則：菌血症／深部感染判讀頭孢與 Pip-Taz 臨床無效 (R)，優先選用 Carbapenem（非休克可優先降階至無抗 PsA 之 Ertapenem）。",
     "clinicalRules": [
-      {"drug": "Cefazolin", "susceptibility": "R", "highDose": false},
-      {"drug": "Ceftriaxone", "susceptibility": "R", "highDose": false},
-      {"drug": "Cefotaxime", "susceptibility": "R", "highDose": false},
-      {"drug": "Ceftazidime", "susceptibility": "R", "highDose": false},
-      {"drug": "Cefepime", "susceptibility": "R", "highDose": false},
-      {"drug": "Ampi-Sulb", "susceptibility": "R", "highDose": false},
-      {"drug": "Amo-Clav", "susceptibility": "R", "highDose": false},
-      {"drug": "Pip-Taz", "susceptibility": "R", "highDose": false},
-      {"drug": "Ertapenem", "susceptibility": "S", "highDose": false},
-      {"drug": "Meropenem", "susceptibility": "S", "highDose": false}
+      {
+        "drug": "Cefazolin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftriaxone",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefotaxime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftazidime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefepime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampi-Sulb",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Amo-Clav",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Pip-Taz",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ertapenem",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Meropenem",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Amoxicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cephalexin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefaclor",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefixime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Oxacillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Dicloxacillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftaroline",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Vancomycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Teicoplanin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Daptomycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Linezolid",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Clindamycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Metronidazole",
+        "susceptibility": "R",
+        "highDose": false
+      }
     ]
   },
   {
@@ -1828,11 +2072,31 @@
     "triggerLabResult": "S",
     "description": "野生株 E. coli 通則：Cefazolin 敏感推導 Cephalexin 敏感；Ceftriaxone 敏感推導 Cefotaxime / Cefixime 敏感，可由抗 PsA 藥物安全降階。",
     "clinicalRules": [
-      {"drug": "Cefazolin", "susceptibility": "S", "highDose": false},
-      {"drug": "Cephalexin", "susceptibility": "S", "highDose": false},
-      {"drug": "Ceftriaxone", "susceptibility": "S", "highDose": false},
-      {"drug": "Cefotaxime", "susceptibility": "S", "highDose": false},
-      {"drug": "Cefixime", "susceptibility": "S", "highDose": false}
+      {
+        "drug": "Cefazolin",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Cephalexin",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftriaxone",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Cefotaxime",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Cefixime",
+        "susceptibility": "S",
+        "highDose": false
+      }
     ]
   },
   {
@@ -1842,17 +2106,171 @@
     "triggerLabResult": "S",
     "description": "綠膿桿菌通則：對無抗 PsA 藥物天然抗藥 (R)；Ceftazidime / Cefepime / Pip-Taz 須採抗綠膿高劑量 (HighDose)。",
     "clinicalRules": [
-      {"drug": "Cefazolin", "susceptibility": "R", "highDose": false},
-      {"drug": "Ceftriaxone", "susceptibility": "R", "highDose": false},
-      {"drug": "Cefotaxime", "susceptibility": "R", "highDose": false},
-      {"drug": "Ertapenem", "susceptibility": "R", "highDose": false},
-      {"drug": "Ampi-Sulb", "susceptibility": "R", "highDose": false},
-      {"drug": "Amo-Clav", "susceptibility": "R", "highDose": false},
-      {"drug": "Moxifloxacin", "susceptibility": "R", "highDose": false},
-      {"drug": "Tigecycline", "susceptibility": "R", "highDose": false},
-      {"drug": "Ceftazidime", "susceptibility": "S", "highDose": true},
-      {"drug": "Cefepime", "susceptibility": "S", "highDose": true},
-      {"drug": "Pip-Taz", "susceptibility": "S", "highDose": true}
+      {
+        "drug": "Cefazolin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftriaxone",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefotaxime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ertapenem",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampi-Sulb",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Amo-Clav",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Moxifloxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Tigecycline",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftazidime",
+        "susceptibility": "S",
+        "highDose": true
+      },
+      {
+        "drug": "Cefepime",
+        "susceptibility": "S",
+        "highDose": true
+      },
+      {
+        "drug": "Pip-Taz",
+        "susceptibility": "S",
+        "highDose": true
+      },
+      {
+        "drug": "Cephalexin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefaclor",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefixime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefoxitin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Flomoxef",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Amoxicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Oxacillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Dicloxacillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftaroline",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Nemonoxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Doxycycline",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Minocycline",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "TMP-SMX",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Azithromycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Clarithromycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Clindamycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Metronidazole",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Vancomycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Teicoplanin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Daptomycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Linezolid",
+        "susceptibility": "R",
+        "highDose": false
+      }
     ]
   },
   {
@@ -1862,12 +2280,206 @@
     "triggerLabResult": "R",
     "description": "MDR/DTR 綠膿桿菌通則：傳統抗 PsA Beta-lactam 皆無效 (R)；Ceftolozane-tazobactam 肺炎須雙倍高劑量 (HighDose)。",
     "clinicalRules": [
-      {"drug": "Pip-Taz", "susceptibility": "R", "highDose": false},
-      {"drug": "Cefepime", "susceptibility": "R", "highDose": false},
-      {"drug": "Ceftazidime", "susceptibility": "R", "highDose": false},
-      {"drug": "Meropenem", "susceptibility": "R", "highDose": false},
-      {"drug": "Ceftolozane-tazobactam", "susceptibility": "S", "highDose": true},
-      {"drug": "Cefiderocol", "susceptibility": "S", "highDose": false}
+      {
+        "drug": "Pip-Taz",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefepime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftazidime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Meropenem",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftolozane-tazobactam",
+        "susceptibility": "S",
+        "highDose": true
+      },
+      {
+        "drug": "Cefiderocol",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Cefazolin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cephalexin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefaclor",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefixime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftriaxone",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefotaxime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefoxitin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Flomoxef",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ertapenem",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Amoxicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampi-Sulb",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Amo-Clav",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Oxacillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Dicloxacillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftaroline",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Moxifloxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Nemonoxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Tigecycline",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Doxycycline",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Minocycline",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "TMP-SMX",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Azithromycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Clarithromycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Clindamycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Metronidazole",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Vancomycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Teicoplanin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Daptomycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Linezolid",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefo-Sulb",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Imipenem/Cilastatin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Levofloxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ciprofloxacin",
+        "susceptibility": "R",
+        "highDose": false
+      }
     ]
   },
   {
@@ -1877,14 +2489,201 @@
     "triggerLabResult": "R",
     "description": "CRAB 通則：Carbapenem / 頭孢 / Pip-Taz 皆為 R；Ampi-Sulb 聯合療法須採高劑量 Sulbactam (HighDose)。",
     "clinicalRules": [
-      {"drug": "Ceftriaxone", "susceptibility": "R", "highDose": false},
-      {"drug": "Pip-Taz", "susceptibility": "R", "highDose": false},
-      {"drug": "Cefepime", "susceptibility": "R", "highDose": false},
-      {"drug": "Meropenem", "susceptibility": "R", "highDose": false},
-      {"drug": "Ampi-Sulb", "susceptibility": "I", "highDose": true},
-      {"drug": "Minocycline", "susceptibility": "S", "highDose": true},
-      {"drug": "Polymyxin B", "susceptibility": "S", "highDose": false},
-      {"drug": "Cefiderocol", "susceptibility": "S", "highDose": false}
+      {
+        "drug": "Ceftriaxone",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Pip-Taz",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefepime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Meropenem",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampi-Sulb",
+        "susceptibility": "I",
+        "highDose": true
+      },
+      {
+        "drug": "Minocycline",
+        "susceptibility": "S",
+        "highDose": true
+      },
+      {
+        "drug": "Polymyxin B",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Cefiderocol",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Cefazolin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cephalexin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefaclor",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefixime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefotaxime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefoxitin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Flomoxef",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ertapenem",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Amoxicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Amo-Clav",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Oxacillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Dicloxacillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftaroline",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftazidime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Imipenem/Cilastatin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Moxifloxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Nemonoxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Levofloxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ciprofloxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Azithromycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Clarithromycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Clindamycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Metronidazole",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Vancomycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Teicoplanin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Daptomycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Linezolid",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftazidime-avibactam",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftolozane-tazobactam",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Aztreonam-avibactam",
+        "susceptibility": "R",
+        "highDose": false
+      }
     ]
   },
   {
@@ -1894,14 +2693,191 @@
     "triggerLabResult": "R",
     "description": "KPC-CRE 通則：所有傳統 Beta-lactam 與 Carbapenem 單用皆為 R；首選 Ceftazidime-avibactam 或 Cefiderocol。",
     "clinicalRules": [
-      {"drug": "Ceftriaxone", "susceptibility": "R", "highDose": false},
-      {"drug": "Pip-Taz", "susceptibility": "R", "highDose": false},
-      {"drug": "Cefepime", "susceptibility": "R", "highDose": false},
-      {"drug": "Ertapenem", "susceptibility": "R", "highDose": false},
-      {"drug": "Meropenem", "susceptibility": "R", "highDose": false},
-      {"drug": "Ceftazidime-avibactam", "susceptibility": "S", "highDose": false},
-      {"drug": "Cefiderocol", "susceptibility": "S", "highDose": false},
-      {"drug": "Polymyxin E", "susceptibility": "S", "highDose": false}
+      {
+        "drug": "Ceftriaxone",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Pip-Taz",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefepime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ertapenem",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Meropenem",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftazidime-avibactam",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Cefiderocol",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Polymyxin E",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Cefazolin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cephalexin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefaclor",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefixime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefotaxime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefoxitin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Flomoxef",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Imipenem/Cilastatin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Amoxicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampi-Sulb",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Amo-Clav",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Oxacillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Dicloxacillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftaroline",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftazidime",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Cefo-Sulb",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ciprofloxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Levofloxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Moxifloxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Nemonoxacin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Azithromycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Clarithromycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Clindamycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Metronidazole",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Vancomycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Teicoplanin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Daptomycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Linezolid",
+        "susceptibility": "R",
+        "highDose": false
+      }
     ]
   },
   {
@@ -1911,13 +2887,41 @@
     "triggerLabResult": "R",
     "description": "VRE 通則：對 Beta-lactam 與糖肽類抗藥 (R)；Daptomycin 治療 E. faecium 須採 10-12 mg/kg 高劑量 (HighDose)。",
     "clinicalRules": [
-      {"drug": "Vancomycin", "susceptibility": "R", "highDose": false},
-      {"drug": "Teicoplanin", "susceptibility": "R", "highDose": false},
-      {"drug": "Ampicillin", "susceptibility": "R", "highDose": false},
-      {"drug": "Pip-Taz", "susceptibility": "R", "highDose": false},
-      {"drug": "Meropenem", "susceptibility": "R", "highDose": false},
-      {"drug": "Daptomycin", "susceptibility": "S", "highDose": true},
-      {"drug": "Linezolid", "susceptibility": "S", "highDose": false}
+      {
+        "drug": "Vancomycin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Teicoplanin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Ampicillin",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Pip-Taz",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Meropenem",
+        "susceptibility": "R",
+        "highDose": false
+      },
+      {
+        "drug": "Daptomycin",
+        "susceptibility": "S",
+        "highDose": true
+      },
+      {
+        "drug": "Linezolid",
+        "susceptibility": "S",
+        "highDose": false
+      }
     ]
   },
   {
@@ -1927,12 +2931,36 @@
     "triggerLabResult": "S",
     "description": "PSSP 肺炎鏈球菌通則：Ampicillin 敏感即可由三代頭孢、Pip-Taz 或 Carbapenem 安全降階至 Ampicillin / Amoxicillin / Amo-Clav。",
     "clinicalRules": [
-      {"drug": "Ampicillin", "susceptibility": "S", "highDose": false},
-      {"drug": "Amoxicillin", "susceptibility": "S", "highDose": false},
-      {"drug": "Amo-Clav", "susceptibility": "S", "highDose": false},
-      {"drug": "Ampi-Sulb", "susceptibility": "S", "highDose": false},
-      {"drug": "Ceftriaxone", "susceptibility": "S", "highDose": false},
-      {"drug": "Levofloxacin", "susceptibility": "S", "highDose": false}
+      {
+        "drug": "Ampicillin",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Amoxicillin",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Amo-Clav",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Ampi-Sulb",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Ceftriaxone",
+        "susceptibility": "S",
+        "highDose": false
+      },
+      {
+        "drug": "Levofloxacin",
+        "susceptibility": "S",
+        "highDose": false
+      }
     ]
   }
 ]
@@ -3775,7 +4803,7 @@
 <body>
 
 <div class="demo-banner">
-  <span class="tag">PROTOTYPE v13 · BL/FQ Starter + MDRO Severity Triage + ASA</span>
+  <span class="tag">PROTOTYPE v14 · Strict Targeted AST Gate + BL/FQ Starter + MDRO Triage</span>
   <span>適應症導向抗生素處方系統 (IBP) 互動展示原型 — 僅供院內流程討論與評估，非正式醫療醫囑系統</span>
 </div>
 
@@ -7061,9 +8089,32 @@ function activeSitesList() {
   return list;
 }
 
+function getTargetedCultureMdroProfile() {
+  if (state.purpose !== "therapeutic" || state.pathogen !== "bacteria" || state.strategy !== "targeted") {
+    return { tierOverride: null, mdroSubtype: null };
+  }
+  const cids = Array.from(state.selectedCultures);
+  if (cids.includes("c_sputum_psa")) return { tierOverride: "advanced", mdroSubtype: "dtr_psa" };
+  if (cids.includes("c_sputum_crab") || cids.includes("c_csf_crab")) return { tierOverride: "advanced", mdroSubtype: "crab" };
+  if (cids.includes("c_urine_kpc")) return { tierOverride: "advanced", mdroSubtype: "cre_kpc" };
+  if (cids.includes("c_ascites_vre")) return { tierOverride: "advanced", mdroSubtype: "any" };
+  if (cids.includes("c_sputum_psa_wt") || cids.includes("c_blood_esbl") || cids.includes("c_blood_mrsa")) {
+    return { tierOverride: "hospital", mdroSubtype: null };
+  }
+  return { tierOverride: null, mdroSubtype: null };
+}
+
+function getEffectiveMdroPathogen() {
+  const tc = getTargetedCultureMdroProfile();
+  if (tc.mdroSubtype) return tc.mdroSubtype;
+  return state.mdroPathogen || "any";
+}
+
 function getInferredTier() {
   if (state.pathogen === "fungal") return "fungal";
-  let hasAdv = false, hasHosp = false;
+  const tc = getTargetedCultureMdroProfile();
+  let hasAdv = tc.tierOverride === "advanced";
+  let hasHosp = tc.tierOverride === "hospital";
   RISK_FACTORS.forEach(rf => {
     if (state.risks.has(rf.id)) {
       if (rf.level === "advanced") hasAdv = true;
@@ -7264,7 +8315,7 @@ function getBundlesForContext(site, tier, severity) {
   }
   // v13 MDRO Severity-Stratified Bundles (Mild Transition vs. Severe Direct Novel BL/BLI)
   if (tier === "advanced") {
-    const mp = state.mdroPathogen || "any";
+    const mp = getEffectiveMdroPathogen();
     const isUti = ["cystitis", "cuti_apn", "cauti", "prostatitis"].includes(site);
     const isIai = ["biliary", "peritonitis", "iai_abscess", "liver_abscess"].includes(site);
     const isResp = ["pneumonia", "lung_abscess"].includes(site);
@@ -8028,7 +9079,7 @@ function getRecommendations() {
   let urgentNovelPool = [];
   const tierNow = getInferredTier();
   if (state.purpose === "therapeutic" && state.pathogen === "bacteria" && tierNow === "advanced") {
-    const mp = state.mdroPathogen || "any";
+    const mp = getEffectiveMdroPathogen();
     const sitesNow = activeSitesList();
     const isUtiSite = sitesNow.some(s => ["cystitis", "cuti_apn", "cauti", "prostatitis"].includes(s));
     const isIaiOrSsti = sitesNow.some(s => ["biliary", "peritonitis", "iai_abscess", "liver_abscess", "cellulitis", "dfi", "nec_fasc"].includes(s));
@@ -9406,7 +10457,7 @@ function openSummaryModal() {
     ? `\n不降階／維持原藥理由紀錄：\n` + state.deescalateDisagreeLog.map(x => `  • ${x.drug}（理由代碼 ${x.code}）：${x.label}`).join("\n")
     : "";
 
-  const out = `【適應症導向抗生素處方紀錄 (IBP v13 · BL/FQ起手排序 + MDRO輕重分流 + 115上抗菌譜 + ASA)】
+  const out = `【適應症導向抗生素處方紀錄 (IBP v14 · 嚴格針對性藥敏防呆 + BL/FQ起手排序 + MDRO分流 + ASA)】
 病人參數：${state.pt.age}歲 ${state.pt.sex} · ${state.pt.weight} kg｜SOFA ${state.pt.sofa} · APACHE II ${state.pt.apache} · CCI ${state.pt.cci}
 升壓/強心劑：${vasoLine}
 腎功能/透析：${renalText}
@@ -10522,7 +11573,212 @@ function renderDrugs() {
     recResult
   });
 
-  if (hookResult && hookResult.suggestedDrugs && hookResult.suggestedDrugs.length > 0) {
+  const val = checkCultureValidation();
+  const isStrictTargetedOk = (
+    state.purpose === "therapeutic" &&
+    state.pathogen === "bacteria" &&
+    state.strategy === "targeted" &&
+    val.status === "ok" &&
+    hookResult &&
+    hookResult.asaBreakdown &&
+    hookResult.asaBreakdown.length > 0
+  );
+
+  let effectiveBundles = bundles;
+  let effectiveUrgentNovel = [...(urgentNovelPool || [])];
+  let targetedNovelMode = false;
+
+  if (isStrictTargetedOk) {
+    // Build strict S/I and R maps across all matched bacterial cultures
+    const cultNames = hookResult.asaBreakdown.map(ab => ab.org).join("、");
+    const allSitesNow = activeSitesList();
+    const isRespNow = allSitesNow.some(s => ["pneumonia", "lung_abscess"].includes(s));
+    const needAnaerobeAdj = allSitesNow.some(s => ["lung_abscess", "biliary", "peritonitis", "iai_abscess", "liver_abscess", "brain_abscess"].includes(s))
+      || (currentPrimarySite() === "pneumonia" && state.aspiration);
+
+    const notRecMapLocal = new Map(notRec.map(x => [x.name, x.reason]));
+    const pushNotRec = (name, reason) => {
+      if (!notRecMapLocal.has(name)) notRecMapLocal.set(name, reason);
+      else if (!notRecMapLocal.get(name).includes(reason)) notRecMapLocal.set(name, notRecMapLocal.get(name) + "；" + reason);
+    };
+
+    const sOrISet = new Set();
+    const rSet = new Set();
+    const byClinicalRSet = new Set();
+    const allViableTargeted = [];
+
+    hookResult.asaBreakdown.forEach(ab => {
+      ab.rows.forEach(row => {
+        if (row.result === "R") {
+          rSet.add(row.drug);
+          if (row.byClinical) byClinicalRSet.add(row.drug);
+        } else if ((row.result === "S" || row.result === "I") && !notRecMapLocal.has(row.drug)) {
+          if (isRespNow && DRUG_FAMILY[row.drug] === "aminoglycoside") return; // No AG monotherapy in pneumonia/lung abscess
+          sOrISet.add(row.drug);
+          if (!allViableTargeted.some(x => x.drug === row.drug)) {
+            allViableTargeted.push(row);
+          }
+        }
+      });
+    });
+
+    // If a drug is R for ANY selected culture, exclude it from S/I
+    rSet.forEach(d => sOrISet.delete(d));
+    const finalViable = allViableTargeted.filter(x => sOrISet.has(x.drug));
+
+    // Check if any traditional (non-novel) BL or FQ is active
+    const hasTradBlOrFq = finalViable.some(r => {
+      const fam = DRUG_FAMILY[r.drug];
+      const isNovel = Boolean(DRUGS[r.drug] && DRUGS[r.drug].consultRequired);
+      return (fam === "beta_lactam" && !isNovel) || fam === "quinolone";
+    });
+
+    const rankCtx = { sites: allSitesNow, severity: state.severity, allTradBlFqResistant: !hasTradBlOrFq };
+    finalViable.sort((a, b) => {
+      const ra = getClinicalStarterRank(a.drug, rankCtx);
+      const rb = getClinicalStarterRank(b.drug, rankCtx);
+      if (ra !== rb) return ra - rb;
+      if (a.grade !== b.grade) return a.grade - b.grade;
+      if (a.ascScore !== b.ascScore) return a.ascScore - b.ascScore;
+      return a.drug.localeCompare(b.drug);
+    });
+
+    // 1. PURGE every empirical residual drug in `rec` that is R or NOT covered by targeted AST!
+    const oldRecCopy = [...rec];
+    rec.length = 0;
+    oldRecCopy.forEach(dn => {
+      if (sOrISet.has(dn)) return; // will be inserted cleanly below in exact clinical priority order
+      if (rSet.has(dn)) {
+        pushNotRec(dn, `培養菌株 ${cultNames} 對本藥判讀為 R${byClinicalRSet.has(dn) ? "（依菌株天然抗藥／臨床通則）" : "（藥敏抗藥）"}，針對性治療嚴禁使用！`);
+      } else {
+        pushNotRec(dn, `針對性治療過濾：培養菌株 ${cultNames} 藥敏報告未涵蓋本藥或臨床無效，不可作為主軸。`);
+      }
+    });
+    // Also surface key tested R drugs (e.g. Pip-Taz, Cefepime, Ceftazidime, Meropenem, Ceftriaxone) in notRec for visibility
+    ["Ceftriaxone", "Ampi-Sulb", "Amo-Clav", "Ertapenem", "Pip-Taz", "Cefepime", "Ceftazidime", "Meropenem", "Levofloxacin", "Ciprofloxacin", "Vancomycin"].forEach(dn => {
+      if (rSet.has(dn) && !notRecMapLocal.has(dn)) {
+        pushNotRec(dn, `培養菌株 ${cultNames} 對本藥判讀為 R${byClinicalRSet.has(dn) ? "（依菌株天然抗藥／臨床通則）" : "（藥敏抗藥）"}，針對性治療嚴禁使用！`);
+      }
+    });
+
+    // 2. Rebuild `rec` (Backbone) & `consultPool` / `effectiveUrgentNovel` STRICTLY from finalViable S/I drugs!
+    const activeNovelTargeted = [];
+    finalViable.forEach(item => {
+      const dn = item.drug;
+      if (DRUGS[dn] && DRUGS[dn].consultRequired) {
+        if (!activeNovelTargeted.includes(dn)) activeNovelTargeted.push(dn);
+      } else {
+        if (!rec.includes(dn)) rec.push(dn);
+      }
+    });
+
+    // Rebuild consultPool to show ONLY active targeted novel drugs (plus grey reference if MDR)
+    consultPool.length = 0;
+    activeNovelTargeted.forEach(dn => consultPool.push(dn));
+
+    // If no traditional BL/FQ is active AND we have culture-proven S novel agents (e.g. MDR-PsA -> Zerbaxa/Fetroja, KPC-CRE -> Zavicefta/Fetroja),
+    // promote those culture-proven S novel drugs to top Targeted Spotlight!
+    if (!hasTradBlOrFq && activeNovelTargeted.length > 0) {
+      effectiveUrgentNovel = [...activeNovelTargeted];
+      targetedNovelMode = true;
+    } else {
+      effectiveUrgentNovel = [];
+    }
+
+    // 3. Clean Adjuncts: keep anaerobe adjunct (Metronidazole) for polymicrobial anaerobic sites (e.g., lung_abscess / IAI / brain_abscess)
+    //    and inhaled Colistin for MDR-PsA/CRAB pneumonia; remove empirical MRSA/atypical clutter if purely GNB targeted
+    const keepAdj = [];
+    const hasGpcCult = hookResult.asaBreakdown.some(ab => /staph|mrsa|mssa|enterococ|streptococ/i.test(ab.org));
+    const hasMdrResp = isRespNow && !hasTradBlOrFq;
+    if (needAnaerobeAdj && !rec.includes("Metronidazole")) {
+      keepAdj.push({
+        name: "Metronidazole",
+        role: "必併（多菌種厭氧保護）：肺膿瘍／腹腔／腦膿瘍常併口咽或腸道厭氧菌，主軸無完整厭氧覆蓋時須併用",
+        required: true,
+        cautionAdj: false
+      });
+    }
+    if (hasMdrResp && !notRecMapLocal.has("Inhaled Polymyxin E")) {
+      keepAdj.push({
+        name: "Inhaled Polymyxin E",
+        role: "條件併藥（重症 MDR 肺部感染）：可搭配全身性用藥提升肺泡局部濃度",
+        required: false,
+        cautionAdj: false
+      });
+    }
+    if (isRespNow && hookResult.asaBreakdown.some(ab => ab.rows.some(r => r.drug === "Amikacin" && r.result === "S"))) {
+      keepAdj.push({
+        name: "Amikacin",
+        role: "僅限休克短期雙重併藥（藥敏 S，但肺泡穿透差嚴禁單藥治療肺部感染）",
+        required: false,
+        cautionAdj: true
+      });
+    }
+    adjuncts.forEach(a => {
+      if (rec.includes(a.name) || notRecMapLocal.has(a.name) || rSet.has(a.name)) return;
+      if (keepAdj.some(k => k.name === a.name)) return;
+      if (!hasGpcCult && ["Vancomycin", "Teicoplanin", "Linezolid", "Daptomycin"].includes(a.name)) return;
+      if (["Doxycycline", "Azithromycin", "Clarithromycin", "Levofloxacin", "Moxifloxacin"].includes(a.name) && !sOrISet.has(a.name)) return;
+      keepAdj.push(a);
+    });
+    adjuncts.length = 0;
+    keepAdj.forEach(a => adjuncts.push(a));
+
+    // Sync notRec array back
+    notRec.length = 0;
+    notRecMapLocal.forEach((reason, name) => notRec.push({ name, reason }));
+
+    // 4. Rebuild Targeted Bundles so empirical community bundles NEVER leak into targeted MDR views!
+    const tBundles = [];
+    if (targetedNovelMode && activeNovelTargeted.length > 0) {
+      activeNovelTargeted.slice(0, 2).forEach((nv, idx) => {
+        if (needAnaerobeAdj) {
+          tBundles.push({
+            label: `${nv} + Metronidazole（針對性首選 #${idx + 1}）`,
+            sub: `藥敏確認有效 (S) 後線新藥照會＋多菌種厭氧菌保護`,
+            drugs: [nv, "Metronidazole"]
+          });
+        } else {
+          tBundles.push({
+            label: `${nv}（針對性藥敏有效 #${idx + 1}）`,
+            sub: `培養藥敏確認有效 (S)，發送感染科照會啟動`,
+            drugs: [nv]
+          });
+        }
+      });
+      if (rec.length > 0) {
+        const stocked1 = rec[0];
+        if (needAnaerobeAdj) {
+          tBundles.push({
+            label: `${stocked1} + Metronidazole（院內常備過渡組合）`,
+            sub: `藥敏有效 (S) 常備主軸＋多菌種厭氧覆蓋`,
+            drugs: [stocked1, "Metronidazole"]
+          });
+        } else if (hasMdrResp && stocked1 === "Polymyxin B") {
+          tBundles.push({
+            label: `Polymyxin B + Inhaled Polymyxin E（院內常備組合）`,
+            sub: `藥敏有效 (S) 全身＋霧化聯合覆蓋`,
+            drugs: ["Polymyxin B", "Inhaled Polymyxin E"]
+          });
+        }
+      }
+      effectiveBundles = tBundles;
+    } else if (rec.length > 0 && needAnaerobeAdj && !INTRINSIC_ANAEROBE_AGENTS.has(rec[0])) {
+      effectiveBundles = [{
+        label: `${rec[0]} + Metronidazole（針對性＋厭氧保護）`,
+        sub: `依培養藥敏首選主軸＋多菌種厭氧菌保護`,
+        drugs: [rec[0], "Metronidazole"]
+      }];
+    } else {
+      effectiveBundles = [];
+    }
+
+    alerts.unshift({
+      type: "green",
+      text: `🎯 <strong>嚴格針對性藥敏過濾已啟動</strong>：已自動清除所有對 <i>${cultNames}</i> 抗藥 (R) 或天然無效之經驗性藥物（如非抗綠膿頭孢等已移至「🔴 不建議使用」），僅保留藥敏有效 (S/I) 之安全主軸${needAnaerobeAdj ? "，並於併藥專區保留多菌種厭氧保護 (Metronidazole)" : ""}。`
+    });
+  } else if (hookResult && hookResult.suggestedDrugs && hookResult.suggestedDrugs.length > 0) {
+    // Dual-site partial match: promote active targeted drugs without wiping empirical coverage for the unmatched second site
     const notRecNames = new Set(notRec.map(x => x.name));
     hookResult.suggestedDrugs.slice().reverse().forEach(dn => {
       if (notRecNames.has(dn)) return;
@@ -10537,7 +11793,6 @@ function renderDrugs() {
   }
 
   renderPinnedRenewalSection(recResult, hookResult);
-  const val = checkCultureValidation();
   const q = document.getElementById("drugSearch").value.trim().toLowerCase();
 
   const blockWrap = document.getElementById("validationBlockContainer");
@@ -10593,11 +11848,11 @@ function renderDrugs() {
   // Render v12 Evidence, Local 115H1 Antibiogram & 1-Click Bundles Card
   const evWrap = document.getElementById("evidenceBundleContainer");
   if (matchedRule) {
-    const bundlesHtml = (bundles && bundles.length > 0) ? `
+    const bundlesHtml = (effectiveBundles && effectiveBundles.length > 0) ? `
       <div class="bundle-strip">
-        <div class="bundle-strip-lbl">🏆 實證推薦組合處方（一鍵全套加入處方車 — 主軸 Backbone ＋ 併藥 Adjunct）</div>
+        <div class="bundle-strip-lbl">${isStrictTargetedOk ? "🎯 針對性藥敏推薦組合處方（一鍵全套加入處方車）" : "🏆 實證推薦組合處方（一鍵全套加入處方車 — 主軸 Backbone ＋ 併藥 Adjunct）"}</div>
         <div class="bundle-btn-row">
-          ${bundles.map(b => `
+          ${effectiveBundles.map(b => `
             <button class="bundle-btn" onclick="applyRecommendedBundle('${encodeURIComponent(JSON.stringify(b.drugs))}')">
               ⚡ ${b.label}
               <small>${b.sub}</small>
@@ -10630,8 +11885,8 @@ function renderDrugs() {
     evWrap.innerHTML = "";
   }
 
-  const urgentSet = new Set(urgentNovelPool || []);
-  const urgentFiltered = (urgentNovelPool || []).filter(filterDrug);
+  const urgentSet = new Set(effectiveUrgentNovel || []);
+  const urgentFiltered = (effectiveUrgentNovel || []).filter(filterDrug);
   const recWithPrio = rec.map((name, idx) => ({ name, prio: getPriorityInfo(idx) }));
   const topPrioFiltered = recWithPrio.filter(x => x.prio.rank <= 2 && filterDrug(x.name));
   const usableFiltered = recWithPrio.filter(x => x.prio.rank >= 3 && filterDrug(x.name));
@@ -10641,16 +11896,21 @@ function renderDrugs() {
 
   let html = "";
 
-  // v13 Urgent Severe MDRO Novel BL/BLI Spotlight (Rendered AT THE VERY TOP when MDRO + Severe/Shock!)
-  if (urgentNovelPool && urgentNovelPool.length > 0) {
+  // v13/v14 Urgent Severe MDRO OR Culture-Confirmed Targeted Novel BL/BLI Spotlight
+  if (effectiveUrgentNovel && effectiveUrgentNovel.length > 0) {
+    const spotHdr = targetedNovelMode
+      ? "🎯 針對性藥敏有效首選（傳統 BL/FQ 皆為 R，建議直接照會感染科啟用藥敏有效之新藥）"
+      : "🚨 重症 MDRO 經驗性首選（建議跳過過渡期，直接發送感染科急審照會 Hold Flag 解鎖）";
+    const rib1 = targetedNovelMode ? "🎯 針對性藥敏有效首選 (S · 照會 ID)" : "🚨 重症 MDRO 經驗性首選（急審照會）";
+    const rib2 = targetedNovelMode ? "🎯 針對性藥敏有效次選 (S · 照會 ID)" : "🚨 重症 MDRO 經驗性次選（急審照會）";
     html += `
       <div class="tier-section">
         <div class="tier-header urgent-novel">
-          <span>🚨 重症 MDRO 經驗性首選（建議跳過過渡期，直接發送感染科急審照會 Hold Flag 解鎖）</span>
+          <span>${spotHdr}</span>
           <span>${urgentFiltered.length} 項</span>
         </div>
         ${urgentFiltered.length > 0
-          ? `<div class="top-priority-grid">${urgentFiltered.map((n, uIdx) => buildDrugCard(n, "urgentConsult", "", rankNotes[n], { tier: "urgent", rank: uIdx + 1, ribbonText: uIdx === 0 ? "🚨 重症 MDRO 經驗性首選（急審照會）" : "🚨 重症 MDRO 經驗性次選（急審照會）", rankText: `急審 #${uIdx + 1}` }, hookResult)).join("")}</div>`
+          ? `<div class="top-priority-grid">${urgentFiltered.map((n, uIdx) => buildDrugCard(n, "urgentConsult", "", rankNotes[n], { tier: "urgent", rank: uIdx + 1, ribbonText: uIdx === 0 ? rib1 : rib2, rankText: targetedNovelMode ? `藥敏首選 #${uIdx + 1}` : `急審 #${uIdx + 1}` }, hookResult)).join("")}</div>`
           : `<div style="padding:12px; background:#fff; border:1px dashed var(--border-strong); border-radius:8px; font-size:12.5px; color:var(--text-muted);">搜尋條件下無符合之重症後線新藥。</div>`
         }
       </div>
@@ -10662,7 +11922,7 @@ function renderDrugs() {
     html += `
       <div class="tier-section">
         <div class="tier-header top-prio">
-          <span>${(urgentNovelPool && urgentNovelPool.length > 0) ? "🏥 院內常備 MDRO 備援／併用主軸（不須等照會即可立即給藥）" : "🏆 優先推薦主軸 Backbone（🥇 最推薦：第 1 順位 ／ 🥈 次推薦：第 2 順位）"}</span>
+          <span>${(effectiveUrgentNovel && effectiveUrgentNovel.length > 0) ? "🏥 院內常備有效主軸／過渡選項（不須等照會即可立即給藥）" : "🏆 優先推薦主軸 Backbone（🥇 最推薦：第 1 順位 ／ 🥈 次推薦：第 2 順位）"}</span>
           <span>${topPrioFiltered.length} 項</span>
         </div>
         ${topPrioFiltered.length > 0
