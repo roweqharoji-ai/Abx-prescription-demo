@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <!--
 ================================================================================
-  HOSPITAL IT & AI CODING ASSISTANT ARCHITECTURE SPECIFICATION (IBP v12 — Evidence Rulebook + Backbone/Adjunct Bundles + 115H1 Antibiogram + ASA Engine)
+  HOSPITAL IT & AI CODING ASSISTANT ARCHITECTURE SPECIFICATION (IBP v13 — Clinical Starter Hierarchy + Severity-Stratified MDRO Escalation + Evidence Rulebook + 115H1 Antibiogram + ASA Engine)
 ================================================================================
   Target Audience : Hospital IT Department & AI-Assisted Engineering Teams
   Clinical Purpose: Indication-Based Prescribing (IBP) for Antimicrobials in HIS
@@ -46,10 +46,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>適應症導向抗生素處方系統 (IBP) v12 — 實證規則庫・主軸/併藥組合・115上全院抗菌譜・ASA 升降階</title>
+<title>適應症導向抗生素處方系統 (IBP) v13 — 起手安全排序・MDRO 輕重分流・實證規則庫・ASA 升降階</title>
 <script type="application/json" id="his-ibp-system-spec">
 {
-  "spec_version": "IBP-HIS-Spec-v12.0-Evidence-BackboneAdjunct-115H1Antibiogram",
+  "spec_version": "IBP-HIS-Spec-v13.0-StarterHierarchy-MDROSeverityTriage",
   "system_name": "適應症導向抗生素處方系統 (Indication-Based Prescribing, IBP)",
   "purpose": "提供醫院資訊室與 AI 開發工具之完整功能原型與規格藍圖。採用『先確認 HIS 自動帶入之病人資料與處方適應症（第一頁）→ 再呈現優先順序排序之抗生素選擇清單（下一頁）』兩頁式流程。",
   "core_ui_principles": {
@@ -1022,6 +1022,21 @@
       "單純蜂窩性組織炎 (BAC-24)：主軸維持 Cefazolin / Oxacillin / Cephalexin / Dicloxacillin；排除 Clindamycin 單藥首選（GAS 21% / GBS 47%）。"
     ],
     "standalone_adjunct_guard": "壞死性筋膜炎若處方車僅開立 Clindamycin（未搭配任何主軸廣效藥），送出醫囑時系統自動硬攔截警示。"
+  },
+  "clinical_starter_and_mdro_triage": {
+    "starter_priority_hierarchy": [
+      "Layer 1 (Preferred Safe Starters): Beta-lactam (rank 10) > Fluoroquinolone / site-appropriate narrow oral agents (rank 20). Whenever susceptible BL or FQ exists, Aminoglycosides MUST NOT outrank them.",
+      "Anti-Aminoglycoside De-escalation Guardrail: Never recommend de-escalating an active Beta-lactam or Fluoroquinolone to Amikacin/Gentamicin solely because of lower Grade/ASC_Score; Pneumonia/Lung abscess excludes Aminoglycoside monotherapy due to poor ELF penetration.",
+      "Layer 2 (MDRO Mild/Moderate — Awaiting Reflex AST for Novel BL/BLIs): Because routine hospital AST panels do not initially include Zavicefta/Zerbaxa/Fetroja/Emblaveo, stable MDRO patients prioritize stocked transitional regimens (Polymyxin B [non-UTI] / Polymyxin E [UTI], Tigecycline [IAI/SSTI or high-dose pneumonia combo], Minocycline [CRAB], High-dose Sulbactam [CRAB], Fosfomycin, or susceptible FQ) while awaiting 24-48h reflex AST.",
+      "Layer 3 (MDRO Severe / Septic Shock — Cannot Wait for Reflex AST): When SOFA >= 6, APACHE II >= 15, or vasopressors active, bypass transitional therapy and promote empirical novel BL/BLI or Cefiderocol directly to the top Urgent ID Consult Spotlight (Hold Flag = Pending_ID_Approval, urgent flag pre-filled), stratified by known MDRO carriage (CRE-KPC -> Zavicefta; MBL-CRE -> Emblaveo/Fetroja; DTR-PsA -> Zerbaxa/Zavicefta; CRAB -> Fetroja or High-dose Sulbactam + Minocycline/Polymyxin B)."
+    ],
+    "mdro_carriage_subtypes": [
+      "any (未分化 MDRO)",
+      "cre_kpc (KPC / OXA-48 CRE)",
+      "cre_mbl (MBL-CRE)",
+      "crab (CRAB)",
+      "dtr_psa (DTR-PsA)"
+    ]
   }
 }
 </script>
@@ -3711,13 +3726,56 @@
   .abg-md { background: #fef3c7; color: #b45309; font-weight: 800; }
   .abg-lo { background: #fee2e2; color: #b91c1c; font-weight: 800; }
 
+  /* ===== v13 MDRO SUBTYPE SELECTOR & URGENT SEVERE MDRO SPOTLIGHT ===== */
+  .mdro-subtype-bar {
+    margin-top: 7px;
+    padding: 8px 10px;
+    background: #f5f3ff;
+    border: 1.5px solid #c4b5fd;
+    border-radius: 8px;
+    font-size: 11.5px;
+  }
+  .mdro-subtype-bar .lbl {
+    font-weight: 800;
+    color: #5b21b6;
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .mdro-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .tier-header.urgent-novel {
+    background: linear-gradient(90deg, #fee2e2 0%, #f3e8ff 100%);
+    color: #7f1d1d;
+    border: 2px solid #dc2626;
+  }
+  .drug-card.urgent-novel-card {
+    border: 2px solid #9333ea;
+    background: linear-gradient(180deg, #faf5ff 0%, #ffffff 42%);
+    box-shadow: 0 4px 12px rgba(147, 51, 234, 0.16);
+  }
+  .drug-card.urgent-novel-card.selected {
+    border-color: var(--purple);
+    background: var(--purple-bg);
+    box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.24);
+  }
+  .prio-ribbon.urgent {
+    background: linear-gradient(90deg, #b91c1c 0%, #6d28d9 100%);
+    color: #ffffff;
+  }
+
+
 
 </style>
 </head>
 <body>
 
 <div class="demo-banner">
-  <span class="tag">PROTOTYPE v12 · Evidence + 115上抗菌譜 + ASA Engine</span>
+  <span class="tag">PROTOTYPE v13 · BL/FQ Starter + MDRO Severity Triage + ASA</span>
   <span>適應症導向抗生素處方系統 (IBP) 互動展示原型 — 僅供院內流程討論與評估，非正式醫療醫囑系統</span>
 </div>
 
@@ -3885,6 +3943,7 @@
           <div id="riskEditorWrap" style="display:none; margin-top:8px;">
             <div class="check-list" id="riskChecklist"></div>
           </div>
+          <div id="mdroSubtypeBox" style="display:none;"></div>
           <div id="inferredTierNote" style="margin-top:7px; padding:7px 10px; border-radius:7px; background:#eff6ff; border:1px solid #bfdbfe; font-size:11.5px; color:#1e3a8a; font-weight:700;"></div>
         </div>
 
@@ -4322,6 +4381,8 @@
           <button class="btn btn-sm btn-primary" style="background:#0f766e;" onclick="applyHisMockProfile('csmuh_deesc_ecoli_wt')">⬇️ CSMUH 廣轉窄：Pip-Taz → 野生株 E. coli (Cefazolin)</button>
           <button class="btn btn-sm btn-danger" onclick="applyHisMockProfile('csmuh_esc_esbl_r')">🚨 CSMUH 紅燈升階 (R)：Ceftriaxone → ESBL+ E. coli</button>
           <button class="btn btn-sm btn-danger" style="background:#991b1b;" onclick="applyHisMockProfile('v12_nec_fasc')">🦴 壞死性筋膜炎（v12 主軸＋抑毒素 Bundle）</button>
+          <button class="btn btn-sm btn-amber" onclick="applyHisMockProfile('v13_mdro_mild_cre')">⏳ MDRO 輕症過渡：CRE 肺炎（等加測藥敏）</button>
+          <button class="btn btn-sm btn-purple" onclick="applyHisMockProfile('v13_mdro_severe_cre')">🚨 MDRO 重症休克：CRE 休克肺炎（直上 Zavicefta）</button>
           <button class="btn btn-sm btn-light" onclick="applyHisMockProfile('clean_cap')">重設：正常社區型新開</button>
           <button class="btn btn-sm btn-light" style="border:1px solid #0284c7;" onclick="applyHisMockProfile('renew_cap_iv_to_po')">續開：CAP Amo-Clav Day 3 (轉 PO)</button>
           <button class="btn btn-sm btn-amber" onclick="applyHisMockProfile('renew_icu_day8_warn')">續開：Pip-Taz+Vanco Day 8 + 腎衰</button>
@@ -4607,8 +4668,8 @@ const DRUGS = {
   },
   "Minocycline": {
     cls: "Tetracycline (Atypical / CRAB)", pregAvoid: true,
-    pearl: "非典型與人畜共通病原覆蓋（NPO 需靜脈給藥時之關鍵選項）；亦具 CRAB、Stenotrophomonas、Elizabethkingia 與 MRSA 活性；⚠️ 留意頭暈前庭副作用。",
-    dose: { normal: "200mg LD → 100mg IV/PO Q12H", ckd: "100mg Q12H (免大幅減量，監測 BUN)", hd: "100mg Q12H (免調)", cvvhd: "100mg Q12H", capd: "100mg Q12H" }
+    pearl: "CRAB 聯合治療核心用藥（具 Stenotrophomonas、Elizabethkingia、非典型病原與 MRSA 活性）；尿液原型排泄率偏低不作 UTI 首選；⚠️ 留意前庭頭暈副作用。",
+    dose: { normal: "200mg LD → 100mg IV/PO Q12H（重症 CRAB 組合可評估高劑量 200mg IV Q12H）", ckd: "100-200mg Q12H (免大幅減量，監測 BUN)", hd: "100mg Q12H (免調)", cvvhd: "100-200mg Q12H", capd: "100mg Q12H" }
   },
   "Azithromycin": {
     cls: "Macrolide (Atypical)", qtRisk: true,
@@ -4644,8 +4705,8 @@ const DRUGS = {
   },
   "Tigecycline": {
     cls: "Glycylcycline", pregAvoid: true, liverRisk: true,
-    pearl: "涵蓋 CRE / CRAB / MRSA / VRE / 厭氧菌，但 4P1M 無效；重度肝硬化需減量；不適用於 BSI / UTI / CNS。",
-    dose: { normal: "100mg ST → 50mg IV Q12H", ckd: "100mg ST → 50mg Q12H (免調)", hd: "50mg Q12H (免調)", cvvhd: "50mg Q12H", capd: "50mg Q12H" }
+    pearl: "涵蓋 CRE / CRAB / MRSA / VRE / 厭氧菌，對 Pseudomonas 與 3P (Proteus/Providencia/Morganella) 天然無效；IAI/SSTI 可作 MDRO 主軸或併藥，肺炎僅限高劑量併藥（避免 VAP 單藥死亡率風險）；BSI / UTI / CNS 禁用；留意低纖維蛋白原血症。",
+    dose: { normal: "IAI/SSTI: 100mg LD → 50mg Q12H｜CRAB/CRE 肺炎組合高劑量: 200mg LD → 100mg Q12H", ckd: "同正常 (免依腎調；重度肝硬化 Child C 減半)", hd: "同正常 (免調)", cvvhd: "同正常 (免調)", capd: "同正常 (免調)" }
   },
   "Fosfomycin": {
     cls: "Phosphonic acid",
@@ -6556,6 +6617,41 @@ function buildCsmuhAsaListForCulture(culture, activeDrugNames, notRecSet) {
  * Empirical-to-Targeted Auto Escalation / De-escalation Engine
  * ============================================================================
  */
+function getClinicalStarterRank(drugName, ctx) {
+  const { sites, severity, allTradBlFqResistant } = ctx || {};
+  const fam = DRUG_FAMILY[drugName];
+  const isNovel = Boolean(DRUGS[drugName] && DRUGS[drugName].consultRequired);
+  const isUti = (sites || []).some(s => ["cystitis", "cuti_apn", "cauti", "prostatitis"].includes(s));
+  const isResp = (sites || []).some(s => ["pneumonia", "lung_abscess"].includes(s));
+
+  // Tier 1: Standard Beta-lactams (always safest & highest priority starter when susceptible!)
+  if (fam === "beta_lactam" && !isNovel) return 10;
+
+  // Tier 2: Fluoroquinolones & site-appropriate narrow non-AG agents (TMP-SMX, Doxy, GPC agents, Fidaxomicin)
+  if (fam === "quinolone") return 20;
+  if (["TMP-SMX", "Doxycycline", "Azithromycin", "Clarithromycin", "Metronidazole", "Vancomycin", "Teicoplanin", "Daptomycin", "Linezolid", "Clindamycin", "Fusidate Na"].includes(drugName)) {
+    return 22;
+  }
+
+  // Tier 3: MDRO / Novel vs. Transitional Agents (Severity-stratified!)
+  if (isNovel) {
+    // Severe/shock or all traditional BL/FQ resistant with severe illness => promote novel BL/BLI directly!
+    if (severity === "severe") return 24;
+    // Mild/stable: if traditional BL/FQ are all R, can still transition with MDRO agents while awaiting reflex AST
+    return allTradBlFqResistant ? 38 : 42;
+  }
+  if (drugName === "Minocycline") return isUti ? 46 : 28;
+  if (drugName === "Tigecycline") return isResp ? 36 : 29;
+  if (drugName === "Fosfomycin") return isUti ? 26 : 34;
+  if (drugName === "Polymyxin B") return isUti ? 58 : 32;
+  if (drugName === "Polymyxin E") return isUti ? 32 : 44;
+
+  // Tier 4: Aminoglycosides (lowest monotherapy priority — NEVER outrank susceptible BL or FQ!)
+  if (fam === "aminoglycoside") return isUti ? 45 : 65;
+
+  return 35;
+}
+
 function evaluateEmpiricalToTargetedHook(payload) {
   const {
     activeCourse, selectedCultures, primarySite, secondarySite,
@@ -6570,6 +6666,7 @@ function evaluateEmpiricalToTargetedHook(payload) {
   const notRecSet = new Set(((recResult && recResult.notRec) || []).map(x => x.name));
 
   const allSites = [primarySite, secondarySite].filter(Boolean);
+  const isRespSite = allSites.some(s => ["pneumonia", "lung_abscess"].includes(s));
   const keepAnaerobeGuard = allSites.some(s => ["lung_abscess", "biliary", "peritonitis", "iai_abscess", "liver_abscess", "brain_abscess"].includes(s))
     || (primarySite === "pneumonia" && state.aspiration);
   const keepAntiPsaGuard = allSites.includes("fn") || bacCultures.some(c => (c.bacteriaSpp || "").toLowerCase().includes("pseudomonas"));
@@ -6597,9 +6694,31 @@ function evaluateEmpiricalToTargetedHook(payload) {
     const activeR = activeRows.filter(r => r.result === "R");
     const activeSI = activeRows.filter(r => r.result === "S" || r.result === "I");
 
-    const viableSI = asaRows
+    // Exclude notRec & exclude Aminoglycoside monotherapy for Pneumonia (poor ELF penetration)
+    const rawViableSI = asaRows
       .map((row, idx) => ({ ...row, idx }))
-      .filter(r => (r.result === "S" || r.result === "I") && !r.isNotRecByIbp);
+      .filter(r => {
+        if (!(r.result === "S" || r.result === "I") || r.isNotRecByIbp) return false;
+        if (isRespSite && DRUG_FAMILY[r.drug] === "aminoglycoside") return false;
+        return true;
+      });
+
+    // Check whether any traditional (non-novel) Beta-lactam or Fluoroquinolone is S/I
+    const hasTradBlOrFq = rawViableSI.some(r => {
+      const fam = DRUG_FAMILY[r.drug];
+      const isNovel = Boolean(DRUGS[r.drug] && DRUGS[r.drug].consultRequired);
+      return (fam === "beta_lactam" && !isNovel) || fam === "quinolone";
+    });
+
+    const rankCtx = { sites: allSites, severity, allTradBlFqResistant: !hasTradBlOrFq };
+    const viableSI = [...rawViableSI].sort((a, b) => {
+      const ra = getClinicalStarterRank(a.drug, rankCtx);
+      const rb = getClinicalStarterRank(b.drug, rankCtx);
+      if (ra !== rb) return ra - rb;
+      if (a.grade !== b.grade) return a.grade - b.grade;
+      if (a.ascScore !== b.ascScore) return a.ascScore - b.ascScore;
+      return a.drug.localeCompare(b.drug);
+    });
 
     let cultureFlag = "OK";
     let targetIdx = -1;
@@ -6630,15 +6749,17 @@ function evaluateEmpiricalToTargetedHook(payload) {
       const broadestActive = activeSI[activeSI.length - 1];
       targetIdx = broadestActive.idx;
 
-      narrowerCandidates = viableSI.filter(c =>
-        c.idx < targetIdx &&
-        (c.grade < broadestActive.grade || (c.grade === broadestActive.grade && c.ascScore < broadestActive.ascScore)) &&
-        !c.isActiveNow
-      );
+      narrowerCandidates = viableSI.filter(c => {
+        if (c.isActiveNow) return false;
+        // Guardrail: NEVER de-escalate an active Beta-lactam/FQ to an Aminoglycoside or Polymyxin!
+        const cFam = DRUG_FAMILY[c.drug];
+        if (cFam === "aminoglycoside" || cFam === "polymyxin") return false;
+        // Guardrail: In severe sepsis/shock, do not de-escalate Meropenem to Ertapenem
+        if (severity === "severe" && broadestActive.drug === "Meropenem" && c.drug === "Ertapenem") return false;
+        return c.idx < targetIdx &&
+          (c.grade < broadestActive.grade || (c.grade === broadestActive.grade && c.ascScore < broadestActive.ascScore));
+      });
 
-      if (severity === "severe" && broadestActive.drug === "Meropenem") {
-        narrowerCandidates = narrowerCandidates.filter(c => c.drug !== "Ertapenem");
-      }
       if (isDualSitePartial) {
         narrowerCandidates = [];
       }
@@ -6658,7 +6779,7 @@ function evaluateEmpiricalToTargetedHook(payload) {
           ehl,
           downGradeScore: dgScore,
           badge: `⬇️ 可降階候選（第 ${broadestActive.grade} 階 ASC ${broadestActive.ascScore} ➔ 第 ${bestNarrow.grade} 階 ASC ${bestNarrow.ascScore}）`,
-          message: `針對 <i>${cult.org}</i>，現行 <b>${broadestActive.drug}</b> 雖有效 (${broadestActive.result})，但存在更窄效且符合部位安全之選項：<b>${narrowerCandidates.slice(0, 3).map(x => `${x.drug}(${x.grade}階/ASC${x.ascScore})`).join("、")}</b>。降階剩餘黃金時數 EHL ≈ <b>${ehl} hr</b>。`
+          message: `針對 <i>${cult.org}</i>，現行 <b>${broadestActive.drug}</b> 雖有效 (${broadestActive.result})，依安全性起手優先（Beta-lactam ➔ FQ）可降階至：<b>${narrowerCandidates.slice(0, 3).map(x => `${x.drug}(${x.grade}階/ASC${x.ascScore})`).join("、")}</b>。降階剩餘黃金時數 EHL ≈ <b>${ehl} hr</b>。`
         };
       } else if (!perDrugVerdict[broadestActive.drug]) {
         perDrugVerdict[broadestActive.drug] = {
@@ -6667,14 +6788,14 @@ function evaluateEmpiricalToTargetedHook(payload) {
           grade: broadestActive.grade,
           ascScore: broadestActive.ascScore,
           badge: `🟢 符合藥敏窄效（第 ${broadestActive.grade} 階 · ASC ${broadestActive.ascScore}）`,
-          message: `<b>${broadestActive.drug}</b> 對 <i>${cult.org}</i> 有效 (${broadestActive.result})${broadestActive.highDose ? "（⚠️ 依通則須採高劑量）" : ""}，且已無更窄效替代品項；可安心續開或評估轉口服。`
+          message: `<b>${broadestActive.drug}</b> 對 <i>${cult.org}</i> 有效 (${broadestActive.result})${broadestActive.highDose ? "（⚠️ 依通則須採高劑量）" : ""}，且已無更安全之窄效替代品項；可安心續開或評估轉口服。`
         };
       }
     }
 
     const pickList = (hasAnyResistant || hasAnyUncovered)
       ? viableSI.slice(0, 5)
-      : (narrowerCandidates.length > 0 ? narrowerCandidates.slice(0, 5) : viableSI.slice(0, 3));
+      : (narrowerCandidates.length > 0 ? narrowerCandidates.slice(0, 5) : viableSI.slice(0, 4));
 
     pickList.forEach(item => {
       if (!suggestedMeta[item.drug]) {
@@ -6768,13 +6889,13 @@ function evaluateEmpiricalToTargetedHook(payload) {
     headline = hasAnyResistant
       ? "🚨 CSMUH ASA 紅燈警示 (R)：現行用藥對培養菌抗藥，建議立即升階／換藥"
       : "🚨 CSMUH ASA 紅燈警示 (NoAnti)：現行處方未涵蓋培養菌株，需升階調整";
-    rationale = `已依院內 ASA 分階與菌株通則 (ByClinical) 過濾並排除禁忌/部位不適品項，建議改選：${suggestedDrugs.slice(0, 4).join("、") || "請參考下方推薦或照會感染科"}。`;
+    rationale = `已依安全起手順位（Beta-lactam ➔ FQ ➔ MDRO/新藥，壓低 Aminoglycosides）與菌株通則 (ByClinical) 過濾部位禁忌，建議改選：${suggestedDrugs.slice(0, 4).join("、") || "請參考下方推薦或照會感染科"}。`;
   } else if (hasAnyDeescalate) {
     overallStatus = "deescalate";
     headline = hasAnyRedundant
-      ? "⬇️ CSMUH 降階專家建議：可降階至窄效首選 ＋ 精簡冗餘用藥"
-      : "⬇️ CSMUH 降階專家建議：偵測到更窄效 (低 Grade / 低 ASC_Score) 有效替代藥";
-    rationale = `現行廣效用藥已標記為 IsDownGradeCandidateNow（降階分數 ${maxDownGradeScore} · EHL 剩餘 ${minEhl} hr）；建議降階至：${suggestedDrugs.slice(0, 4).join("、")}${hasAnyRedundant ? "，並停用無必要之抗 MRSA／冗餘併藥" : ""}。`;
+      ? "⬇️ CSMUH 降階專家建議：可降階至安全窄效首選 ＋ 精簡冗餘用藥"
+      : "⬇️ CSMUH 降階專家建議：偵測到更窄效之 Beta-lactam / FQ 有效替代藥";
+    rationale = `現行廣效用藥已標記為 IsDownGradeCandidateNow（降階分數 ${maxDownGradeScore} · EHL 剩餘 ${minEhl} hr；已排除降階至 Aminoglycoside）；建議降階至：${suggestedDrugs.slice(0, 4).join("、")}${hasAnyRedundant ? "，並停用無必要之抗 MRSA／冗餘併藥" : ""}。`;
   } else if (hasAnyRedundant) {
     overallStatus = "trim_redundant";
     headline = "✂️ CSMUH 處方精簡提醒：可停用培養未支持之冗餘併藥";
@@ -6787,8 +6908,8 @@ function evaluateEmpiricalToTargetedHook(payload) {
     rationale = isDualSitePartial
       ? "因合併之第二感染部位尚無對應培養依據，系統已保留必要之廣效保護，待後續報告再評估降階。"
       : (activeDrugs.length > 0
-          ? "已檢核 Grade / ASC_Score 與菌株通則，無更窄效替代品項；可安心續開或評估 IV→PO 轉口服。"
-          : `已依培養藥敏與 ASA 分階標示優先建議品項：${suggestedDrugs.slice(0, 4).join("、")}。`);
+          ? "已檢核 Grade / ASC_Score、安全起手順位與菌株通則，無更安全之窄效替代品項；可安心續開或評估 IV→PO 轉口服。"
+          : `已依培養藥敏與安全起手順位（Beta-lactam ➔ FQ 優先，壓低 Aminoglycoside）標示推薦品項：${suggestedDrugs.slice(0, 4).join("、")}。`);
   }
 
   return {
@@ -6854,6 +6975,7 @@ let state = {
   severity: "mild",
   severityManual: false,
   risks: new Set(),
+  mdroPathogen: "any", // any | cre_kpc | cre_mbl | crab | dtr_psa
   nhiManual: null,
   selectedCultures: new Set(),
   prophTiming: "pre",
@@ -7139,6 +7261,95 @@ function getBundlesForContext(site, tier, severity) {
     return [
       { label: "Cefepime + Metronidazole", sub: "院內腹腔抗 PsA＋厭氧雙藥組合", drugs: ["Cefepime", "Metronidazole"] }
     ];
+  }
+  // v13 MDRO Severity-Stratified Bundles (Mild Transition vs. Severe Direct Novel BL/BLI)
+  if (tier === "advanced") {
+    const mp = state.mdroPathogen || "any";
+    const isUti = ["cystitis", "cuti_apn", "cauti", "prostatitis"].includes(site);
+    const isIai = ["biliary", "peritonitis", "iai_abscess", "liver_abscess"].includes(site);
+    const isResp = ["pneumonia", "lung_abscess"].includes(site);
+    const isBsi = ["pbsi", "crbsi", "sepsis_unk", "ie", "vascular", "fn"].includes(site);
+
+    if (severity === "severe") {
+      if (mp === "crab") {
+        if (isResp) {
+          return [
+            { label: "Cefiderocol + Minocycline（CRAB 休克急審）", sub: "直上 Fetroja 照會＋IV Minocycline 組合", drugs: ["Cefiderocol", "Minocycline"] },
+            { label: "Cefo-Sulb (高劑量) + Polymyxin B + Inhaled Colistin", sub: "高劑量 Sulbactam (3g/3g Q8H)＋全身與霧化 Polymyxin 組合", drugs: ["Cefo-Sulb", "Polymyxin B", "Inhaled Polymyxin E"] },
+            { label: "Cefo-Sulb (高劑量) + Tigecycline (高劑量)", sub: "肺炎高劑量 Tigecycline (200mg LD→100mg Q12H) 聯合療法", drugs: ["Cefo-Sulb", "Tigecycline"] }
+          ];
+        }
+        return [
+          { label: "Cefiderocol + Minocycline（CRAB 休克急審）", sub: "直上 Fetroja 照會＋高劑量 Minocycline 組合", drugs: ["Cefiderocol", "Minocycline"] },
+          { label: "Cefo-Sulb (高劑量) + " + (isUti ? "Polymyxin E" : "Polymyxin B"), sub: "高劑量 Sulbactam ＋ Polymyxin 聯合挽救", drugs: ["Cefo-Sulb", isUti ? "Polymyxin E" : "Polymyxin B"] }
+        ];
+      }
+      if (mp === "cre_mbl") {
+        return isIai ? [
+          { label: "Emblaveo + Metronidazole（MBL-CRE 休克急審）", sub: "直上 Aztreonam-avibactam 照會＋厭氧覆蓋", drugs: ["Aztreonam-avibactam", "Metronidazole"] },
+          { label: "Cefiderocol + Metronidazole（MBL-CRE 替代）", sub: "直上 Fetroja 照會＋厭氧覆蓋", drugs: ["Cefiderocol", "Metronidazole"] }
+        ] : [
+          { label: "Aztreonam-avibactam (Emblaveo · MBL-CRE 急審)", sub: "重症休克跳過過渡期，直接照會啟動 MBL 首選新藥", drugs: ["Aztreonam-avibactam"] },
+          { label: "Cefiderocol (Fetroja · MBL-CRE 替代)", sub: "鐵載體頭孢涵蓋 NDM/IMP/VIM 急審照會", drugs: ["Cefiderocol"] }
+        ];
+      }
+      if (mp === "dtr_psa") {
+        return isIai ? [
+          { label: "Zerbaxa + Metronidazole（DTR-PsA 休克急審）", sub: "直上 Ceftolozane-tazobactam 照會＋厭氧覆蓋", drugs: ["Ceftolozane-tazobactam", "Metronidazole"] },
+          { label: "Zavicefta + Metronidazole（DTR-PsA 替代）", sub: "直上 Ceftazidime-avibactam 照會＋厭氧覆蓋", drugs: ["Ceftazidime-avibactam", "Metronidazole"] }
+        ] : [
+          { label: "Ceftolozane-tazobactam (Zerbaxa · DTR-PsA 首選)", sub: isResp ? "肺炎採雙倍高劑量 3g Q8H 急審照會（本院 MDR-PsA 75% S）" : "DTR-PsA 重症休克急審照會", drugs: ["Ceftolozane-tazobactam"] },
+          { label: "Ceftazidime-avibactam (Zavicefta · 替代)", sub: "DTR-PsA 重症急審照會替代", drugs: ["Ceftazidime-avibactam"] }
+        ];
+      }
+      // cre_kpc or undifferentiated MDRO severe
+      return isIai ? [
+        { label: "Zavicefta + Metronidazole（CRE 休克急審）", sub: "直上 Ceftazidime-avibactam 照會＋厭氧覆蓋", drugs: ["Ceftazidime-avibactam", "Metronidazole"] },
+        { label: "Cefiderocol + Metronidazole（廣覆蓋 MDRO 急審）", sub: "涵蓋 KPC / MBL / CRAB / DTR-PsA＋厭氧", drugs: ["Cefiderocol", "Metronidazole"] }
+      ] : [
+        { label: "Ceftazidime-avibactam (Zavicefta · CRE 休克急審)", sub: "重症無法等待加測藥敏，直接照會經驗性啟動", drugs: ["Ceftazidime-avibactam"] },
+        { label: "Cefiderocol (Fetroja · 全譜 MDRO 急審)", sub: "同時涵蓋 KPC / MBL / CRAB / DTR-PsA", drugs: ["Cefiderocol"] }
+      ];
+    } else {
+      // MILD / STABLE MDRO: Transitional coverage while awaiting 24-48h reflex AST
+      if (mp === "crab") {
+        if (isResp) {
+          return [
+            { label: "Cefo-Sulb (高劑量) + Minocycline（CRAB 過渡首選）", sub: "常備高劑量 Sulbactam＋IV Minocycline，同步等加測藥敏", drugs: ["Cefo-Sulb", "Minocycline"] },
+            { label: "Polymyxin B + Minocycline（過渡組合）", sub: "無高劑量 Sulbactam 或需強化覆蓋時（可再加吸入 Colistin）", drugs: ["Polymyxin B", "Minocycline"] },
+            { label: "Cefo-Sulb (高劑量) + Tigecycline (高劑量)", sub: "肺炎併藥高劑量 Tigecycline 過渡組合", drugs: ["Cefo-Sulb", "Tigecycline"] }
+          ];
+        }
+        return [
+          { label: "Cefo-Sulb (高劑量) + " + (isUti ? "Polymyxin E" : "Minocycline"), sub: "病情穩定先以常備 CRAB 組合過渡並加測藥敏", drugs: ["Cefo-Sulb", isUti ? "Polymyxin E" : "Minocycline"] },
+          { label: (isUti ? "Polymyxin E" : "Polymyxin B") + (isIai ? " + Tigecycline" : " + Minocycline"), sub: "CRAB 過渡聯合組合", drugs: [isUti ? "Polymyxin E" : "Polymyxin B", isIai ? "Tigecycline" : "Minocycline"] }
+        ];
+      }
+      if (isUti) {
+        return [
+          { label: "Polymyxin E (Colistin) 過渡（MDRO UTI）", sub: "尿液活性濃度高，先過渡並同步加測後線 BL/BLI 藥敏", drugs: ["Polymyxin E"] },
+          { label: "Fosfomycin IV 過渡（CRE UTI）", sub: "對部分 CRE/VRE 具高尿液濃度（留意鈉負荷）", drugs: ["Fosfomycin"] }
+        ];
+      }
+      if (isIai) {
+        return [
+          { label: "Tigecycline + Polymyxin B（CRE/CRAB 腹腔過渡）", sub: "穩定病人先覆蓋 CRE/CRAB＋厭氧，待加測新藥藥敏", drugs: ["Tigecycline", "Polymyxin B"] },
+          { label: "Polymyxin B + Meropenem（高劑量延長輸注）", sub: "腹腔過渡組合（等新藥藥敏或 CRE MIC 回報）", drugs: ["Polymyxin B", "Meropenem"] }
+        ];
+      }
+      if (isResp) {
+        return [
+          { label: "Polymyxin B + Inhaled Polymyxin E（MDRO 肺炎過渡）", sub: "穩定病人全身＋霧化過渡，同步加測後線新藥藥敏", drugs: ["Polymyxin B", "Inhaled Polymyxin E"] },
+          { label: "Polymyxin B + Tigecycline (高劑量組合)", sub: "CRE/CRAB 肺炎過渡組合（非 DTR-PsA；避免單用 Tigecycline）", drugs: ["Polymyxin B", "Tigecycline"] }
+        ];
+      }
+      if (isBsi) {
+        return [
+          { label: "Polymyxin B + Meropenem（MDRO 菌血症過渡）", sub: "病情穩定先過渡並同步加測新藥藥敏（嚴禁單用 Tigecycline）", drugs: ["Polymyxin B", "Meropenem"] },
+          { label: "Polymyxin B + Fosfomycin（CRE 菌血症過渡）", sub: "協同殺菌過渡組合", drugs: ["Polymyxin B", "Fosfomycin"] }
+        ];
+      }
+    }
   }
   return [];
 }
@@ -7813,11 +8024,101 @@ function getRecommendations() {
     alerts.unshift({ type: "teal", text: "🧬 <strong>HIS 安全體質自動介入排序</strong>：" + safetyBannerParts.join("；") + "。" });
   }
 
+  // v13 MDRO Severity-Stratified Triage (Mild/Stable Transition vs. Severe/Shock Direct Novel BL/BLI)
+  let urgentNovelPool = [];
+  const tierNow = getInferredTier();
+  if (state.purpose === "therapeutic" && state.pathogen === "bacteria" && tierNow === "advanced") {
+    const mp = state.mdroPathogen || "any";
+    const sitesNow = activeSitesList();
+    const isUtiSite = sitesNow.some(s => ["cystitis", "cuti_apn", "cauti", "prostatitis"].includes(s));
+    const isIaiOrSsti = sitesNow.some(s => ["biliary", "peritonitis", "iai_abscess", "liver_abscess", "cellulitis", "dfi", "nec_fasc"].includes(s));
+    const isRespOnly = sitesNow.some(s => ["pneumonia", "lung_abscess"].includes(s));
+
+    // DTR-PsA: Pseudomonas is intrinsically resistant to Tigecycline!
+    if (mp === "dtr_psa") {
+      ban("Tigecycline", "Pseudomonas aeruginosa 對 Tigecycline 天然抗藥，嚴禁使用。");
+    }
+
+    // Reorder stocked MDRO transitional Backbone drugs cleanly by site & MDRO subtype
+    let mdroBackbonePref = [];
+    if (mp === "crab") {
+      mdroBackbonePref = isUtiSite
+        ? ["Polymyxin E", "Cefo-Sulb", "Ampi-Sulb", "Meropenem"]
+        : (isIaiOrSsti
+            ? ["Cefo-Sulb", "Tigecycline", "Minocycline", "Polymyxin B", "Ampi-Sulb"]
+            : ["Cefo-Sulb", "Minocycline", "Polymyxin B", "Ampi-Sulb", "Meropenem"]);
+      if (isRespOnly && !notRecMap.has("Tigecycline")) {
+        addAdjUnique({ name: "Tigecycline", role: "CRAB 肺炎併藥（須採高劑量 200mg LD → 100mg Q12H，避免單藥）", required: false, cautionAdj: false });
+      }
+    } else if (mp === "dtr_psa") {
+      mdroBackbonePref = isUtiSite
+        ? ["Polymyxin E", "Fosfomycin", "Amikacin", "Meropenem"]
+        : ["Polymyxin B", "Meropenem", "Imipenem/Cilastatin"];
+    } else {
+      // CRE (KPC / MBL) or undifferentiated MDRO
+      mdroBackbonePref = isUtiSite
+        ? ["Polymyxin E", "Fosfomycin", "Amikacin", "Meropenem"]
+        : (isIaiOrSsti
+            ? ["Tigecycline", "Polymyxin B", "Fosfomycin", "Meropenem", "Minocycline"]
+            : ["Polymyxin B", "Meropenem", "Fosfomycin", "Minocycline"]);
+      if (isRespOnly && !notRecMap.has("Tigecycline")) {
+        addAdjUnique({ name: "Tigecycline", role: "CRE / CRAB 肺炎併藥（須採高劑量 200mg LD → 100mg Q12H，避免單藥）", required: false, cautionAdj: false });
+      }
+    }
+    mdroBackbonePref.slice().reverse().forEach(dn => {
+      if (notRecMap.has(dn)) return;
+      const idx = rec.indexOf(dn);
+      if (idx >= 0) rec.splice(idx, 1);
+      if (DRUGS[dn] && !DRUGS[dn].consultRequired) rec.unshift(dn);
+    });
+    // Ensure adjuncts don't duplicate rec
+    adjuncts = adjuncts.filter(a => !rec.includes(a.name) && !notRecMap.has(a.name));
+
+    // Order novel BL/BLI pool by MDRO subtype
+    let novelOrder = ["Ceftazidime-avibactam", "Cefiderocol", "Ceftolozane-tazobactam", "Aztreonam-avibactam", "Imipenem-relebactam"];
+    if (mp === "cre_kpc") novelOrder = ["Ceftazidime-avibactam", "Cefiderocol", "Aztreonam-avibactam", "Ceftolozane-tazobactam", "Imipenem-relebactam"];
+    else if (mp === "cre_mbl") novelOrder = ["Aztreonam-avibactam", "Cefiderocol", "Ceftazidime-avibactam", "Ceftolozane-tazobactam", "Imipenem-relebactam"];
+    else if (mp === "dtr_psa") novelOrder = ["Ceftolozane-tazobactam", "Ceftazidime-avibactam", "Cefiderocol", "Aztreonam-avibactam", "Imipenem-relebactam"];
+    else if (mp === "crab") novelOrder = ["Cefiderocol", "Ceftazidime-avibactam", "Ceftolozane-tazobactam", "Aztreonam-avibactam", "Imipenem-relebactam"];
+
+    consultPool = novelOrder.filter(n => !notRecMap.has(n));
+
+    if (state.severity === "severe") {
+      // SEVERE / SHOCK: Bypass transitional delay -> promote top novel agent(s) directly to Urgent Spotlight!
+      const urgentCount = mp === "crab" ? 1 : (mp === "any" ? 3 : 2);
+      urgentNovelPool = consultPool.filter(n => FORMULARY[n] && FORMULARY[n].status !== "not_imported").slice(0, urgentCount);
+      alerts.unshift({
+        type: "purple",
+        text: `🚨 <strong>重症休克合併高度抗藥 (MDRO) 風險</strong>：院內常規藥敏尚未涵蓋後線 BL/BLI，等待加測恐延誤死亡率！系統已直接跳過過渡期，於最上方主動推升 <strong>${urgentNovelPool.join(" / ")}</strong>（採 Hold Flag 感染科急審照會閉環）。`
+      });
+    } else {
+      // MILD / STABLE: Transitional MDRO stocked drugs first, await 24-48h Reflex AST
+      alerts.unshift({
+        type: "blue",
+        text: `⏳ <strong>MDRO 輕中度／病情穩定（常規藥敏尚未含後線 BL/BLI）</strong>：建議先以院內常備過渡藥物（如 <strong>${rec.slice(0, 3).join(" / ")}</strong> 或仍有效之 FQ）覆蓋，同步請檢驗室加測後線新藥藥敏 (Reflex AST)；若病情惡化再即時啟動下方後線新藥照會。`
+      });
+    }
+  }
+
+  // Always demote Aminoglycosides below susceptible Beta-lactam / FQ in empirical pools too
+  if (state.purpose === "therapeutic" && state.pathogen === "bacteria") {
+    ["Amikacin", "Gentamicin"].forEach(ag => {
+      const idx = rec.indexOf(ag);
+      if (idx >= 0 && idx < rec.length - 1) {
+        const hasBetter = rec.some(d => (DRUG_FAMILY[d] === "beta_lactam" || DRUG_FAMILY[d] === "quinolone") && d !== ag);
+        if (hasBetter) {
+          rec.splice(idx, 1);
+          rec.push(ag);
+        }
+      }
+    });
+  }
+
   const notRec = Array.from(notRecMap.entries()).map(([name, reason]) => ({ name, reason }));
   const matchedRuleId = getMatchedRuleIdForContext(currentPrimarySite(), getInferredTier(), state.severity);
   const matchedRule = matchedRuleId ? IBP_RULEBOOK[matchedRuleId] : null;
   const bundles = getBundlesForContext(currentPrimarySite(), getInferredTier(), state.severity);
-  return { rec, adjuncts, consultPool, notRec, alerts, rankNotes, matchedRule, bundles };
+  return { rec, adjuncts, consultPool, urgentNovelPool, notRec, alerts, rankNotes, matchedRule, bundles };
 }
 // ================= EVENT HANDLERS =================
 function onPatientParamChange() {
@@ -8133,6 +8434,41 @@ function applyHisMockProfile(profile) {
     state.strategy = "empirical";
     state.bacSite = "nec_fasc";
     state.openBacCat = "ssti_cat";
+    state.secondarySite = "";
+    state.cart = [];
+    syncStrategyUI();
+    state.page = 2;
+    closeModal("itSimModal");
+  } else if (profile === "v13_mdro_mild_cre") {
+    state.pt = { age: 66, sex: "M", weight: 64, cr: 1.0, sofa: 2, apache: 10, cci: 4 };
+    state.risks.add("r1"); state.risks.add("r2"); state.risks.add("r6");
+    state.mdroPathogen = "cre_kpc";
+    setHisDialysisDetection("none");
+    state.hisActiveCourse = null;
+    state.orderMode = "new";
+    state.purpose = "therapeutic";
+    state.pathogen = "bacteria";
+    state.strategy = "empirical";
+    state.bacSite = "pneumonia";
+    state.openBacCat = "resp";
+    state.secondarySite = "";
+    state.cart = [];
+    syncStrategyUI();
+    state.page = 2;
+    closeModal("itSimModal");
+  } else if (profile === "v13_mdro_severe_cre") {
+    state.pt = { age: 66, sex: "M", weight: 64, cr: 1.2, sofa: 9, apache: 23, cci: 5 };
+    state.vasoMlHr.norepi = 10;
+    state.risks.add("r1"); state.risks.add("r2"); state.risks.add("r6");
+    state.mdroPathogen = "cre_kpc";
+    setHisDialysisDetection("none");
+    state.hisActiveCourse = null;
+    state.orderMode = "new";
+    state.purpose = "therapeutic";
+    state.pathogen = "bacteria";
+    state.strategy = "empirical";
+    state.bacSite = "pneumonia";
+    state.openBacCat = "resp";
     state.secondarySite = "";
     state.cart = [];
     syncStrategyUI();
@@ -8569,7 +8905,13 @@ function setSeverity(sev, manual) {
 function toggleRisk(id) {
   if (state.risks.has(id)) state.risks.delete(id);
   else state.risks.add(id);
+  if (!state.risks.has("r6")) state.mdroPathogen = "any";
   state.nhiManual = null;
+  render();
+}
+
+function setMdroPathogen(val) {
+  state.mdroPathogen = val;
   render();
 }
 
@@ -8732,6 +9074,7 @@ function resetForm() {
   state.aspiration = false;
   state.severityManual = false;
   state.nhiManual = null;
+  state.mdroPathogen = "any";
   state.selectedCultures.clear();
   state.cart = [];
   state.deescalateDisagreeLog = [];
@@ -8900,7 +9243,8 @@ function proceedAddDrug(name, category, reason, specialComboNote) {
     const d = DRUGS[name];
     document.getElementById("ccDrugName").textContent = name + (d.brand ? ` (${d.brand})` : "");
     document.getElementById("ccDrugDose").textContent = "依目前腎功能/透析建議劑量：" + d.dose[renalKey];
-    document.getElementById("ccNote").value = specialComboNote ? specialComboNote : "";
+    const urgentPrefix = (state.severity === "severe" && getInferredTier() === "advanced") ? `【重症休克急審】SOFA ${state.pt.sofa} / APACHE II ${state.pt.apache}，高度抗藥風險無法等待加測新藥藥敏，申請經驗性緊急啟動。` : "";
+    document.getElementById("ccNote").value = [urgentPrefix, specialComboNote].filter(Boolean).join(" ");
     openModal("consultConfirmModal");
     return;
   }
@@ -9062,7 +9406,7 @@ function openSummaryModal() {
     ? `\n不降階／維持原藥理由紀錄：\n` + state.deescalateDisagreeLog.map(x => `  • ${x.drug}（理由代碼 ${x.code}）：${x.label}`).join("\n")
     : "";
 
-  const out = `【適應症導向抗生素處方紀錄 (IBP v12 · Evidence Rulebook + 115上抗菌譜 + ASA Engine)】
+  const out = `【適應症導向抗生素處方紀錄 (IBP v13 · BL/FQ起手排序 + MDRO輕重分流 + 115上抗菌譜 + ASA)】
 病人參數：${state.pt.age}歲 ${state.pt.sex} · ${state.pt.weight} kg｜SOFA ${state.pt.sofa} · APACHE II ${state.pt.apache} · CCI ${state.pt.cci}
 升壓/強心劑：${vasoLine}
 腎功能/透析：${renalText}
@@ -9395,6 +9739,32 @@ function renderPatientDashboard() {
       </label>
     `;
   }).join("");
+
+  // Conditional MDRO Carriage Subtype Selector (ONLY rendered when r6 is checked)
+  const mdroSubEl = document.getElementById("mdroSubtypeBox");
+  if (state.risks.has("r6") && state.pathogen === "bacteria") {
+    const mdroOpts = [
+      { id: "any", label: "未分化 MDRO" },
+      { id: "cre_kpc", label: "KPC / OXA-48 CRE" },
+      { id: "cre_mbl", label: "MBL-CRE (NDM/IMP)" },
+      { id: "crab", label: "CRAB (鮑氏不動桿菌)" },
+      { id: "dtr_psa", label: "DTR-PsA (難治綠膿)" }
+    ];
+    mdroSubEl.style.display = "block";
+    mdroSubEl.innerHTML = `
+      <div class="mdro-subtype-bar">
+        <div class="lbl">
+          <span>🟣 帶原／懷疑 MDRO 菌種分流（連動輕症過渡 vs. 重症直上後線新藥）</span>
+        </div>
+        <div class="mdro-pill-row">
+          ${mdroOpts.map(o => `<button class="pill-btn ${state.mdroPathogen === o.id ? "active" : ""}" onclick="setMdroPathogen('${o.id}')">${o.label}</button>`).join("")}
+        </div>
+      </div>
+    `;
+  } else {
+    mdroSubEl.style.display = "none";
+    mdroSubEl.innerHTML = "";
+  }
 
   // 1F. HIS Active Antibiotic Course (Conditional: ONLY RENDER WHEN PRESENT)
   const acSec = document.getElementById("hisActiveCourseSection");
@@ -9742,7 +10112,7 @@ function renderBanner() {
 function buildDrugCard(name, category, notRecReason, rankNote, prioInfo, hookResult, adjMeta) {
   const d = DRUGS[name] || { cls: "Antibiotic", pearl: "", dose: { normal: "標準劑量", ckd: "依腎功能調整", hd: "依 HD 調整", cvvhd: "依 CRRT 調整", capd: "依 CAPD 調整" } };
   const isSelected = state.cart.some(c => c.name === name);
-  const isConsult = category === "consult";
+  const isConsult = category === "consult" || category === "urgentConsult";
   const renalKey = getEffectiveRenalKey();
   const sc = !isSelected ? checkSameClassConflict(name) : null;
 
@@ -9763,7 +10133,8 @@ function buildDrugCard(name, category, notRecReason, rankNote, prioInfo, hookRes
     if (category === "rec" && d.caution && (!prioInfo || prioInfo.tier === "usable")) classes += " caution";
     if (category === "adjunct") classes += " adjunct-card";
     if (category === "notRec") classes += " notrec";
-    if (isConsult) classes += " consult-card";
+    if (category === "urgentConsult") classes += " urgent-novel-card";
+    else if (isConsult) classes += " consult-card";
     if (sc) classes += sc.exception ? " same-class-special" : " same-class-blocked";
     if (hookResult && hookResult.suggestedMeta && hookResult.suggestedMeta[name] && category !== "notRec") {
       classes += " csmuh-suggested" + (hookResult.suggestedMeta[name].actionType === "escalate" ? " csmuh-escalate" : "");
@@ -9813,7 +10184,7 @@ function buildDrugCard(name, category, notRecReason, rankNote, prioInfo, hookRes
     (specLines.length ? `<div class="formulary-spec-line">${specLines.join("<br>")}</div>` : "");
 
   let prioRibbonHtml = "";
-  if (category === "rec" && prioInfo) {
+  if ((category === "rec" || category === "urgentConsult") && prioInfo) {
     prioRibbonHtml = `
       <div class="prio-ribbon ${prioInfo.tier}">
         <span>${prioInfo.ribbonText}</span>
@@ -10135,7 +10506,7 @@ function renderPinnedRenewalSection(recResult, precomputedHook) {
 function renderDrugs() {
   if (state.page !== 2) return;
   const recResult = getRecommendations();
-  const { rec, adjuncts, consultPool, notRec, alerts, rankNotes, matchedRule, bundles } = recResult;
+  const { rec, adjuncts, consultPool, urgentNovelPool, notRec, alerts, rankNotes, matchedRule, bundles } = recResult;
   const selectedCultureObjs = Array.from(state.selectedCultures).map(cid => CULTURES.find(c => c.id === cid)).filter(Boolean);
   const hookResult = evaluateEmpiricalToTargetedHook({
     orderMode: state.orderMode,
@@ -10259,21 +10630,39 @@ function renderDrugs() {
     evWrap.innerHTML = "";
   }
 
+  const urgentSet = new Set(urgentNovelPool || []);
+  const urgentFiltered = (urgentNovelPool || []).filter(filterDrug);
   const recWithPrio = rec.map((name, idx) => ({ name, prio: getPriorityInfo(idx) }));
   const topPrioFiltered = recWithPrio.filter(x => x.prio.rank <= 2 && filterDrug(x.name));
   const usableFiltered = recWithPrio.filter(x => x.prio.rank >= 3 && filterDrug(x.name));
   const adjunctFiltered = (adjuncts || []).filter(a => filterDrug(a.name));
-  const consultFiltered = consultPool.filter(filterDrug);
+  const consultFiltered = consultPool.filter(n => !urgentSet.has(n) && filterDrug(n));
   const notRecFiltered = notRec.filter(item => filterDrug(item.name));
 
   let html = "";
+
+  // v13 Urgent Severe MDRO Novel BL/BLI Spotlight (Rendered AT THE VERY TOP when MDRO + Severe/Shock!)
+  if (urgentNovelPool && urgentNovelPool.length > 0) {
+    html += `
+      <div class="tier-section">
+        <div class="tier-header urgent-novel">
+          <span>🚨 重症 MDRO 經驗性首選（建議跳過過渡期，直接發送感染科急審照會 Hold Flag 解鎖）</span>
+          <span>${urgentFiltered.length} 項</span>
+        </div>
+        ${urgentFiltered.length > 0
+          ? `<div class="top-priority-grid">${urgentFiltered.map((n, uIdx) => buildDrugCard(n, "urgentConsult", "", rankNotes[n], { tier: "urgent", rank: uIdx + 1, ribbonText: uIdx === 0 ? "🚨 重症 MDRO 經驗性首選（急審照會）" : "🚨 重症 MDRO 經驗性次選（急審照會）", rankText: `急審 #${uIdx + 1}` }, hookResult)).join("")}</div>`
+          : `<div style="padding:12px; background:#fff; border:1px dashed var(--border-strong); border-radius:8px; font-size:12.5px; color:var(--text-muted);">搜尋條件下無符合之重症後線新藥。</div>`
+        }
+      </div>
+    `;
+  }
 
   // Tier 1 & 2 Spotlight: 最推薦 & 次推薦
   if (recWithPrio.length > 0) {
     html += `
       <div class="tier-section">
         <div class="tier-header top-prio">
-          <span>🏆 優先推薦主軸 Backbone（🥇 最推薦：第 1 順位 ／ 🥈 次推薦：第 2 順位）</span>
+          <span>${(urgentNovelPool && urgentNovelPool.length > 0) ? "🏥 院內常備 MDRO 備援／併用主軸（不須等照會即可立即給藥）" : "🏆 優先推薦主軸 Backbone（🥇 最推薦：第 1 順位 ／ 🥈 次推薦：第 2 順位）"}</span>
           <span>${topPrioFiltered.length} 項</span>
         </div>
         ${topPrioFiltered.length > 0
@@ -10324,7 +10713,7 @@ function renderDrugs() {
   }
 
   // Formal ID Consult Pool
-  if (consultPool.length > 0) {
+  if (consultPool.some(n => !urgentSet.has(n))) {
     html += `
       <div class="tier-section">
         <div class="tier-header consult">
